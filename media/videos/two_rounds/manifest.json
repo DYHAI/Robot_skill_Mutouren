@@ -1,0 +1,34 @@
+{
+  "video": "q1_two_rounds_resume.mp4",
+  "duration_s": 15.0,
+  "round_1": {
+    "start_1_s": 0.8,
+    "start_2_s": 1.9568480725623583,
+    "start_3_s": 3.2371201814058956,
+    "freeze_s": 4.768095238095238,
+    "hold_s": 2.0,
+    "pose_rmse_a_rad": 0.039718594402074814,
+    "pose_rmse_b_rad": 0.038697466254234314,
+    "final_speed_a_mps": 0.0015639143530279398,
+    "final_speed_b_mps": 0.002874822122976184
+  },
+  "resume": {
+    "start_s": 6.768095238095238,
+    "duration_s": 1.2,
+    "peak_joint_target_step_rad": 0.08476117253303528,
+    "time_to_both_0_2_mps_s": 1.38
+  },
+  "round_2": {
+    "start_1_s": 6.768095238095238,
+    "start_2_s": 8.024943310657598,
+    "start_3_s": 9.405215419501134,
+    "freeze_s": 11.336190476190476,
+    "hold_s": 3.6638095238095243,
+    "pose_rmse_a_rad": 0.04199643060564995,
+    "pose_rmse_b_rad": 0.041666802018880844,
+    "final_speed_a_mps": 0.0008156690164469182,
+    "final_speed_b_mps": 0.0008363635861314833
+  },
+  "upright_min": 0.9986701011657715,
+  "fallen": false
+}

@@ -1,0 +1,69 @@
+{
+  "policy": "q1_freeze_hold.pt (selected checkpoint model_200)",
+  "evaluation": {
+    "type": "deterministic",
+    "parallel_envs": 64,
+    "episodes": 128,
+    "episode_steps": 150,
+    "freeze_channel": 1,
+    "result": {
+      "hold_success_rate": 1.0,
+      "fall_rate": 0.0,
+      "final_pose_rmse_rad_mean": 0.0427,
+      "final_pose_rmse_rad_p95": 0.0511,
+      "final_speed_mps_mean": 0.0049,
+      "final_speed_mps_p95": 0.0058
+    }
+  },
+  "checkpoint_comparison": {
+    "model_150": {
+      "hold_success_rate": 1.0,
+      "fall_rate": 0.0,
+      "final_pose_rmse_rad_mean": 0.0389,
+      "final_pose_rmse_rad_p95": 0.0468,
+      "final_speed_mps_mean": 0.0085,
+      "final_speed_mps_p95": 0.0144
+    },
+    "model_200": {
+      "hold_success_rate": 1.0,
+      "fall_rate": 0.0,
+      "final_pose_rmse_rad_mean": 0.0427,
+      "final_pose_rmse_rad_p95": 0.0511,
+      "final_speed_mps_mean": 0.0049,
+      "final_speed_mps_p95": 0.0058
+    },
+    "model_300": {
+      "hold_success_rate": 1.0,
+      "fall_rate": 0.0,
+      "final_pose_rmse_rad_mean": 0.0457,
+      "final_pose_rmse_rad_p95": 0.0560,
+      "final_speed_mps_mean": 0.0034,
+      "final_speed_mps_p95": 0.0041
+    }
+  },
+  "training": {
+    "algorithm": "PPO (asymmetric actor/critic)",
+    "parallel_envs": 1024,
+    "iterations_completed": 320,
+    "steps_per_env_per_iteration": 32,
+    "snapshot_frames": 425,
+    "observation_dims": {"policy": 135, "privileged": 140},
+    "action_scale": 0.5,
+    "residual_limit": 3.0
+  },
+  "two_round_demo": {
+    "round_1_freeze_s": 4.768,
+    "round_1_hold_s": 2.0,
+    "resume_start_s": 6.768,
+    "resume_duration_s": 1.2,
+    "resume_peak_joint_target_step_rad": 0.0848,
+    "time_to_both_0_2_mps_s": 1.38,
+    "round_2_freeze_s": 11.336,
+    "final_pose_rmse_rad_a": 0.0420,
+    "final_pose_rmse_rad_b": 0.0417,
+    "final_speed_mps_a": 0.0008,
+    "final_speed_mps_b": 0.0008,
+    "upright_min": 0.999,
+    "fallen": false
+  }
+}
