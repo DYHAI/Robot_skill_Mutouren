@@ -1,7 +1,7 @@
 name: robot_skill_mutouren
 package_name: robot_skill_mutouren
-version: 1.1.0
+version: 1.2.0
 author: primebot_dev
 robot_model: q1
 sdk_version: v1.0.0
-description: 启元 Q1 自计时“一二三木头人”技能入口，配合冻结运控 Runner 使用
+description: 启元 Q1 自计时“一二三木头人”技能入口，支持停步站稳与 LIE_FACE_UP 安全退场

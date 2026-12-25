@@ -113,6 +113,20 @@
     },
     "integration": "velocity(3) replaces base_lin_vel_b and its delta is added to both foot velocity observations"
   },
+  "lie_face_up": {
+    "model": "q1_lie_v1.1_20260709.onnx",
+    "trajectory": "q1_lie_v1.1_20260709.npz",
+    "observation_dim": 119,
+    "action_dim": 22,
+    "control_hz": 50,
+    "trajectory_frames": 320,
+    "trajectory_duration_s": 6.38,
+    "action_scale": 0.25,
+    "obs_clip": 100.0,
+    "action_clip": 100.0,
+    "transition_window_s": 0.4,
+    "damping_seconds": 2.0
+  },
   "ros2": {
     "joint_state_topic": "/aima/hal/joint/state",
     "imu_state_topic": "/aima/hal/imu/state",
@@ -124,14 +138,31 @@
   "safety": {
     "joint_target_step_limit_rad": 0.2,
     "target_step_limit_mirrored_in_training": true,
+    "joint_position_limits": "Q1 v3 XML limits enforced before target commit",
     "state_timeout_s": 0.15,
     "heartbeat_timeout_s": 1.5,
     "tilt_upright_cosine_limit": 0.45,
+    "stop_to_stand": {
+      "zero_command_cpg_stop": true,
+      "cpg_stop_grace_s": 4.0,
+      "active_zero_command_settle_s": 0.6,
+      "stand_transition_s": 2.5,
+      "stand_gains": "official Q1 BIPED_STAND_DEFAULT kp/kd"
+    },
+    "safe_exit": {
+      "signals": ["SIGINT", "SIGTERM"],
+      "systemd_stop": "systemctl stop",
+      "http_endpoint": "/v1/game/safe_exit",
+      "sequence": "stop_walk -> settle -> stand_hold -> LIE_FACE_UP -> damping",
+      "timeout_s": 20.0,
+      "damping_seconds": 2.0,
+      "sigkill_or_power_loss": "software policy cannot run; HAL watchdog damping only"
+    },
     "damping_on_exit": {
       "stiffness": 0.0,
       "damping": 5.0
     },
-    "clear_face_to_idle_on_stop_or_fault": true,
+    "clear_face_to_idle_on_stop_fault_or_natural_end": true,
     "requires_remote_emergency_stop": true,
     "requires_suspended_first_hardware_test": true
   }

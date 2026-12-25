@@ -70,11 +70,13 @@ class PackageRPKTests(unittest.TestCase):
           "src/tasks/freeze_hold/deployment_runtime.py",
           "src/tasks/freeze_hold/dwaq_runtime.py",
           "src/tasks/freeze_hold/face_dispatch.py",
+          "src/tasks/freeze_hold/lie_face_up_runtime.py",
           "src/tasks/freeze_hold/self_timed_game.py",
           "media/runner/q1_freeze_runner.py",
           "media/runner/deployment_runtime.py",
           "media/runner/dwaq_runtime.py",
           "media/runner/face_dispatch.py",
+          "media/runner/lie_face_up_runtime.py",
           "media/runner/self_timed_game.py",
           "media/runner/face_audio_bridge.py",
           "media/runner/q1-mutouren-runner.service",
@@ -82,6 +84,8 @@ class PackageRPKTests(unittest.TestCase):
           "media/robot/q1-mutouren-face-audio.service",
           "media/policies/q1_freeze_controller.onnx",
           "media/policies/dwaq_velocity_estimator.onnx",
+          "media/policies/q1_lie_v1.1_20260709.onnx",
+          "media/policies/q1_lie_v1.1_20260709.npz",
           "config/game.json",
           "q1_ros_env.sh",
           "install_robot_runtime.sh",
@@ -106,6 +110,8 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 assert module.DEFAULT_ONNX == root / "media" / "policies" / "q1_freeze_controller.onnx"
+assert module.DEFAULT_LIE_ONNX == root / "media" / "policies" / "q1_lie_v1.1_20260709.onnx"
+assert module.DEFAULT_LIE_TRAJECTORY == root / "media" / "policies" / "q1_lie_v1.1_20260709.npz"
 assert pathlib.Path(module.DeploymentFreezeController.__module__ and
                     sys.modules[module.DeploymentFreezeController.__module__].__file__).is_relative_to(root)
 from deploy.robot.face_audio_bridge import Ros2Dispatcher
@@ -138,6 +144,7 @@ sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 assert module.DeploymentFreezeController.__module__ == "deployment_runtime"
 assert module.dispatch_tick.__module__ == "face_dispatch"
+assert module.LieFaceUpController.__module__ == "lie_face_up_runtime"
 assert module.SelfTimedWoodenMan.__module__ == "self_timed_game"
 print("FLAT_OK")
 """

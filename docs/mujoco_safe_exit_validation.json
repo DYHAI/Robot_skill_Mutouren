@@ -1,0 +1,268 @@
+{
+  "model_xml": "/home/ding/main/Program/Robot_skill_Mutouren/src/assets/robots/q1_v3/xml/q1_v3_mc.xml",
+  "onnx": "/home/ding/main/Program/Robot_skill_Mutouren/dist/q1_freeze_controller.onnx",
+  "velocity_estimator_onnx": "/home/ding/main/Program/Robot_skill_Mutouren/dist/dwaq_velocity_estimator.onnx",
+  "lie_face_up_onnx": "/home/ding/main/Program/Robot_skill_Mutouren/src/assets/policies/q1_lie_face_up/q1_lie_v1.1_20260709.onnx",
+  "lie_face_up_trajectory": "/home/ding/main/Program/Robot_skill_Mutouren/src/assets/policies/q1_lie_face_up/q1_lie_v1.1_20260709.npz",
+  "stand_transition": {
+    "trials": [
+      {
+        "walk_seconds": 2.0,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.12,
+        "min_upright": 0.9973,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0049,
+        "final_max_joint_error_rad": 0.0171,
+        "final_pose_rmse_rad": 0.0073,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "walk_seconds": 2.2,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.3,
+        "min_upright": 0.999,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0019,
+        "final_max_joint_error_rad": 0.0171,
+        "final_pose_rmse_rad": 0.0072,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "walk_seconds": 2.4,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.1,
+        "min_upright": 0.9973,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.004,
+        "final_max_joint_error_rad": 0.0184,
+        "final_pose_rmse_rad": 0.0075,
+        "max_target_step_rad": 0.19011
+      },
+      {
+        "walk_seconds": 2.6,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.32,
+        "min_upright": 0.999,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0015,
+        "final_max_joint_error_rad": 0.0165,
+        "final_pose_rmse_rad": 0.0074,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "walk_seconds": 2.8,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.12,
+        "min_upright": 0.9929,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9998,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0082,
+        "final_max_joint_error_rad": 0.0171,
+        "final_pose_rmse_rad": 0.0076,
+        "max_target_step_rad": 0.2
+      },
+      {
+        "walk_seconds": 3.0,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.28,
+        "min_upright": 0.9988,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0021,
+        "final_max_joint_error_rad": 0.017,
+        "final_pose_rmse_rad": 0.0072,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "walk_seconds": 3.2,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.5,
+        "min_upright": 0.999,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0005,
+        "final_max_joint_error_rad": 0.0135,
+        "final_pose_rmse_rad": 0.007,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "walk_seconds": 3.4,
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 3.3,
+        "min_upright": 0.999,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0014,
+        "final_max_joint_error_rad": 0.0167,
+        "final_pose_rmse_rad": 0.0074,
+        "max_target_step_rad": 0.18428
+      },
+      {
+        "mode": "holding",
+        "success": true,
+        "phase_sequence": [
+          "stop_resume",
+          "stop_settle",
+          "standing",
+          "stand_hold"
+        ],
+        "stop_to_stand_seconds": 4.32,
+        "min_upright": 0.9821,
+        "min_root_z_m": 0.4077,
+        "final_upright": 0.9999,
+        "final_root_z_m": 0.4203,
+        "final_xy_speed_mps": 0.0018,
+        "max_target_step_rad": 0.2
+      }
+    ],
+    "success_count": 9,
+    "trial_count": 9,
+    "success_rate": 1.0
+  },
+  "safe_exit": {
+    "trials": [
+      {
+        "mode": "standing",
+        "success": true,
+        "phase_sequence": [
+          "lie_face_up",
+          "damping",
+          "shutdown_complete"
+        ],
+        "safe_exit_seconds": 8.4,
+        "shutdown_complete": true,
+        "final_root_z_m": 0.0436,
+        "final_upright_cosine": 0.1424,
+        "final_projected_gravity": [
+          -0.9877,
+          -0.065,
+          -0.1424
+        ],
+        "final_xy_speed_mps": 0.0001,
+        "final_angular_speed_rad_s": 0.0032,
+        "max_target_step_rad": 0.18428,
+        "finite_state": true
+      },
+      {
+        "mode": "walking",
+        "success": true,
+        "phase_sequence": [
+          "stop_walk",
+          "stop_settle",
+          "standing",
+          "lie_face_up",
+          "damping",
+          "shutdown_complete"
+        ],
+        "safe_exit_seconds": 11.54,
+        "shutdown_complete": true,
+        "final_root_z_m": 0.0436,
+        "final_upright_cosine": 0.1425,
+        "final_projected_gravity": [
+          -0.9877,
+          -0.0649,
+          -0.1425
+        ],
+        "final_xy_speed_mps": 0.0001,
+        "final_angular_speed_rad_s": 0.0031,
+        "max_target_step_rad": 0.2,
+        "finite_state": true
+      },
+      {
+        "mode": "holding",
+        "success": true,
+        "phase_sequence": [
+          "stop_resume",
+          "stop_settle",
+          "standing",
+          "lie_face_up",
+          "damping",
+          "shutdown_complete"
+        ],
+        "safe_exit_seconds": 12.72,
+        "shutdown_complete": true,
+        "final_root_z_m": 0.0436,
+        "final_upright_cosine": 0.1425,
+        "final_projected_gravity": [
+          -0.9877,
+          -0.0648,
+          -0.1425
+        ],
+        "final_xy_speed_mps": 0.0001,
+        "final_angular_speed_rad_s": 0.0031,
+        "max_target_step_rad": 0.2,
+        "finite_state": true
+      }
+    ],
+    "success_count": 3,
+    "trial_count": 3,
+    "success_rate": 1.0
+  }
+}

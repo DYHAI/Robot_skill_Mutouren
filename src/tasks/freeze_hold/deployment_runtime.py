@@ -28,6 +28,7 @@ except ModuleNotFoundError:
 POLICY_HZ = 50.0
 POLICY_DT = 1.0 / POLICY_HZ
 ACTION_SCALE = 0.5
+ACTION_CLIP = 18.0
 RESIDUAL_LIMIT = 3.0
 MAX_EPISODE_STEPS = 150.0
 MAX_TARGET_STEP_RAD = 0.2
@@ -119,6 +120,78 @@ JOINT_NAMES = (
   "right_elbow_joint",
 )
 JOINT_NAME_TO_INDEX = {name: index for index, name in enumerate(JOINT_NAMES)}
+
+# Q1 v3 joint limits from src/assets/robots/q1_v3/xml/q1_v3_mc_without_scene.xml
+# in JOINT_NAMES order.
+JOINT_POSITION_LOWER = np.asarray(
+  [
+    -3.0543,
+    -0.69813,
+    -1.5708,
+    0.0,
+    -0.7854,
+    -0.34907,
+    -3.0543,
+    -1.5708,
+    -1.5708,
+    0.0,
+    -0.7854,
+    -0.34907,
+    -0.2618,
+    -1.5708,
+    -3.1416,
+    -0.087266,
+    -1.5708,
+    -0.87266,
+    -3.1416,
+    -2.7925,
+    -1.5708,
+    -0.87266,
+  ],
+  dtype=np.float64,
+)
+JOINT_POSITION_UPPER = np.asarray(
+  [
+    1.5708,
+    1.5708,
+    1.5708,
+    2.4435,
+    0.43633,
+    0.34907,
+    1.5708,
+    0.69813,
+    1.5708,
+    2.4435,
+    0.43633,
+    0.34907,
+    0.2618,
+    1.5708,
+    1.5708,
+    2.7925,
+    1.5708,
+    1.6581,
+    1.5708,
+    0.087266,
+    1.5708,
+    1.6581,
+  ],
+  dtype=np.float64,
+)
+
+
+def clip_joint_target(
+  target: np.ndarray,
+) -> np.ndarray:
+  """Validate and clamp a 22-D joint target to the Q1 joint limits."""
+  value = np.asarray(target, dtype=np.float64)
+  if value.shape != (22,) or not np.isfinite(value).all():
+    raise ValueError("Joint target must be 22 finite values")
+  return np.clip(
+    value,
+    JOINT_POSITION_LOWER,
+    JOINT_POSITION_UPPER,
+  )
+
 
 WALK_DEFAULT_DOF_POS = np.asarray(
   [
@@ -801,6 +874,7 @@ class DeploymentFreezeController:
     self._phase = "idle"
     self._state_since = 0.0
     self._needs_walk_update = False
+    self.force_stop = False
 
   @staticmethod
   def _normalize_command(
@@ -813,6 +887,21 @@ class DeploymentFreezeController:
     value[1] = np.clip(value[1], -0.4, 0.4)
     value[2] = np.clip(value[2], -0.785, 0.785)
     return value
+
+  def set_command(
+    self,
+    command: tuple[float, float, float] | np.ndarray,
+  ) -> None:
+    """Update the walk velocity command without resetting policy history."""
+    self.command[:] = self._normalize_command(command)
+
+  @property
+  def cpg_standing(self) -> bool:
+    return bool(self.cpg.standing)
+
+  def set_force_stop(self, enabled: bool) -> None:
+    """Allow zero-command CPG stop even when posture bias exceeds stop_ok."""
+    self.force_stop = bool(enabled)
 
   def _calibrate_state(self, state: RealRobotState) -> RealRobotState:
     state = state.normalized()
@@ -854,11 +943,14 @@ class DeploymentFreezeController:
     self.prev_action[:] = 0.0
     frame = self._build_walk_frame(state)
     self.history[:] = frame[None, :]
-    self.previous_target[:] = state.joint_pos.astype(np.float32)
+    self.previous_target[:] = clip_joint_target(
+      state.joint_pos
+    ).astype(np.float32)
     self._initialized = True
     self._phase = "walk"
     self._state_since = 0.0
     self._needs_walk_update = False
+    self.force_stop = False
 
   def _velocity_feature(self, state: RealRobotState) -> np.ndarray:
     estimate = self.estimator.estimate_kinematics(state)
@@ -912,6 +1004,8 @@ class DeploymentFreezeController:
     }
     target = np.asarray(by_name["joint_target"][0], dtype=np.float64)
     raw_action = np.asarray(by_name["raw_action"][0], dtype=np.float32)
+    if not np.isfinite(target).all() or not np.isfinite(raw_action).all():
+      raise RuntimeError("Controller ONNX returned non-finite output")
     return target, raw_action
 
   def _advance_walk_history(self, state: RealRobotState) -> None:
@@ -922,12 +1016,26 @@ class DeploymentFreezeController:
     self.cpg.tick(
       self.command,
       stand_ok=stand_ok,
-      stop_ok=stop_ok,
+      stop_ok=stop_ok or self.force_stop,
       roll_negative=roll < 0.0,
     )
     frame = self._build_walk_frame(state)
     self.history[:-1] = self.history[1:]
     self.history[-1] = frame
+
+  def _walk_prev_action(self, walk_target: np.ndarray) -> np.ndarray:
+    """Recover the 13-D official walk action from its absolute target.
+
+    The combined ONNX exposes ``raw_action`` in the freeze/home-relative
+    22-D contract. The official walk observation history instead stores the
+    13-D action relative to ``WALK_DEFAULT_DOF_POS``, so it must be
+    reconstructed from the walk target before feeding the next frame.
+    """
+    action = (
+      np.asarray(walk_target, dtype=np.float64)[:13]
+      - WALK_DEFAULT_DOF_POS[:13]
+    ) / ACTION_SCALE
+    return np.clip(action, -ACTION_CLIP, ACTION_CLIP).astype(np.float32)
 
   def step(
     self,
@@ -969,23 +1077,27 @@ class DeploymentFreezeController:
       phase = "holding"
     elif game_state == "resume":
       freeze_target, _ = self._infer(state, 1.0)
-      walk_target, raw_action = self._infer(state, 0.0)
+      walk_target, _ = self._infer(state, 0.0)
       alpha = float(np.clip(resume_alpha, 0.0, 1.0))
       target = (1.0 - alpha) * freeze_target + alpha * walk_target
       self.estimator.update_residual(freeze_target)
-      self.prev_action[:] = raw_action[:13]
+      self.prev_action[:] = self._walk_prev_action(walk_target)
       phase = "resume"
     else:
-      target, raw_action = self._infer(state, 0.0)
-      self.prev_action[:] = raw_action[:13]
+      target, _ = self._infer(state, 0.0)
+      self.prev_action[:] = self._walk_prev_action(target)
       phase = "walk"
 
+    if not np.isfinite(target).all():
+      raise RuntimeError("Controller produced non-finite joint target")
+    target = clip_joint_target(target)
     delta = np.clip(
       target - self.previous_target,
       -MAX_TARGET_STEP_RAD,
       MAX_TARGET_STEP_RAD,
     )
     target = self.previous_target + delta
+    target = clip_joint_target(target)
     self.previous_target[:] = target.astype(np.float32)
     self._phase = phase
     self._state_since = now_s

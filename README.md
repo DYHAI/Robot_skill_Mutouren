@@ -301,14 +301,15 @@ python scripts/verify_deployment_rollout.py \
 - clean 仿真 128 回合：100% 保持成功，0% 摔倒
 - 部署 ONNX + DWAQ clean 闭环：32 回合，100% 成功，0% 摔倒，姿态 RMSE
   0.101 rad，最终速度 0.0043 m/s
-- 部署 ONNX + 最低脚基线 hardware 1.0 闭环：64 回合，92.19% 成功，
-  7.81% 摔倒，姿态 RMSE 0.111 rad
-- 部署 ONNX + DWAQ hardware 1.0 闭环：64 回合，90.63% 成功，7.81% 摔倒，
-  姿态 RMSE 0.108 rad
+- 部署 ONNX + 最低脚基线 hardware 1.0 闭环：64 回合，89.06% 成功，
+  10.94% 摔倒，姿态 RMSE 0.109 rad
+- 部署 ONNX + DWAQ hardware 1.0 闭环：64 回合，92.19% 成功，7.81% 摔倒，
+  姿态 RMSE 0.107 rad
 
 该 7.81% 扰动摔倒率说明当前模型仍需吊装/保护测试，不能在无保护地面直接
-放行；DWAQ 在扰动轨迹上降低了速度估计误差，但与真值速度 oracle 的摔倒率
-相同，剩余风险主要来自 40 ms 动作延迟、初始扰动和策略鲁棒性。详见
+放行；在当前关节限位与连续性保护下，DWAQ 将 hardware 1.0 摔倒率从
+10.94% 降到 7.81%，剩余风险主要来自 40 ms 动作延迟、初始扰动和策略
+鲁棒性。详见
 [docs/sim2real_validation.md](docs/sim2real_validation.md)。
 
 ### 真机部署
@@ -317,8 +318,12 @@ python scripts/verify_deployment_rollout.py \
 脸部/音频桥接和 `install_robot_runtime.sh`。Runner 不依赖 PyTorch 或
 MuJoCo，恢复阶段使用组合 ONNX 内的官方行走分支。Runner 默认加载随包
 DWAQ 历史速度估计器（`--no-velocity-estimator` 可退回最低脚估计）；正常
-停止会以 2.5 秒 smoothstep 过渡到官方 `BIPED_STAND_DEFAULT` 站立姿态并
-保持，倾斜/传感器故障或进程退出才进入阻尼。
+停止会先用零速度命令让官方 CPG 停步并原地平衡 0.6 秒，再切官方站立 PD
+用 2.5 秒过渡到 `BIPED_STAND_DEFAULT` 并保持。正常关闭服务
+（SIGINT/SIGTERM/systemctl stop）会继续执行官方 `LIE_FACE_UP` 躺下策略
+和 2 秒阻尼后退出；倾斜/传感器故障立即阻尼，SIGKILL/掉电只能依赖 HAL
+watchdog。停步若因姿态零偏超过 4 秒未满足严格门限，会在下一个 CPG
+过零点强制停步；站立切入点保持目标连续，严格限制在 `0.2 rad/frame` 内。
 
 完整安装、ROS 2 话题、安全保护和真机验收步骤见
 [dist/DEPLOY.md](dist/DEPLOY.md)，sim2real 验证记录见
@@ -350,11 +355,17 @@ Robot_skill_Mutouren/
 │   ├── two_rounds/                    # 两轮连续恢复主演示
 │   ├── freeze_five/                   # 五组随机停顿对比
 │   ├── freeze_triplets/               # 三组随机冻结时间
+│   ├── safe_exit_demo/                # 停止站稳 + LIE_FACE_UP 安全退场演示
 │   └── *.mp4                          # 基础行走/单机器人冻结演示
 ├── scripts/
 │   ├── train_q1_freeze_hold.py
+│   ├── train_dwaq_velocity_estimator.py
 │   ├── evaluate_q1_freeze_hold.py
 │   ├── export_q1_freeze_controller.py
+│   ├── package_rpk.py
+│   ├── verify_deployment_rollout.py
+│   ├── verify_safe_exit_mujoco.py
+│   ├── render_safe_exit_demo.py
 │   ├── render_q1_two_rounds.py
 │   ├── render_q1_freeze_five.py
 │   ├── render_q1_freeze_triplets.py
@@ -376,14 +387,16 @@ Robot_skill_Mutouren/
 ## 已知限制
 
 - 仿真和本地接口验证已经完成，但尚未在真实 Q1 上做吊装、500 Hz 低层
-  运控、ROS 2 服务和脸部循环像素验收。
+  运控、ROS 2 服务、脸部循环像素以及 `LIE_FACE_UP` 实机躺下验收。
 - 游戏计分、三颗心生命值、认输/越线判定和机器人与儿童交互尚未集成到本技能包。
 - Runner 直接发布 `/aima/hal/joint/command`；按官方 SDK 要求需在开发者/
   低层关节控制状态下关闭本体运控模块，并保留遥控器急停。
 - DWAQ/DreamWaQ 风格历史速度估计器已训练并默认接入 Runner/RPK，在扰动
-  轨迹上速度 RMSE 从 0.0297 降到 0.0193 m/s；但 hardware 1.0 闭环仍有
-  7.81% 摔倒率，与真值速度 oracle 相同，剩余风险主要是 40 ms 动作延迟、
-  初始扰动和策略鲁棒性，不能宣称已消除。
+  轨迹上速度 RMSE 从 0.0297 降到 0.0193 m/s；当前 hardware 1.0 闭环中
+  DWAQ 将摔倒率从最低脚基线的 10.94% 降到 7.81%，但剩余风险仍主要来自
+  40 ms 动作延迟、初始扰动和策略鲁棒性，不能宣称已消除。
+- 停止/退场已通过 MuJoCo 动态验证：9/9 停止到站立、3/3 安全躺下；
+  但 SIGKILL/掉电无法执行躺下策略，且实机站立/躺下仍需吊装验收。
 - Q1 板载 CPU 的 50 Hz ONNX 推理余量、500 Hz Python 发布抖动和实际
   `PlayEmotion`/`PlayAudioFile` 延迟必须在真机上实测。
 - 官方 `walk_run.onnx` 与 Q1 模型来自 QyroTech 公开仓库；上游部分仓库没有顶层许可证，

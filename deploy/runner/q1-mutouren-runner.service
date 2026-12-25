@@ -13,7 +13,7 @@ ExecStart=/bin/bash -lc 'source /home/user/q1_mutouren/q1_ros_env.sh && exec pyt
 Restart=on-failure
 RestartSec=2
 KillSignal=SIGINT
-TimeoutStopSec=10
+TimeoutStopSec=30
 
 [Install]
 WantedBy=multi-user.target

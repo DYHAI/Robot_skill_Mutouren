@@ -1,0 +1,42 @@
+{
+  "output": "/home/ding/main/Program/Robot_skill_Mutouren/media/videos/safe_exit_demo/q1_safe_exit_demo.mp4",
+  "preview_output": "/home/ding/main/Program/Robot_skill_Mutouren/media/videos/safe_exit_demo/q1_safe_exit_demo_preview.jpg",
+  "width": 1920,
+  "height": 1080,
+  "fps": 50,
+  "frames": 788,
+  "duration_s": 15.76,
+  "shutdown_complete": true,
+  "phase_timeline": [
+    {
+      "phase": "countdown",
+      "time_s": 0.0
+    },
+    {
+      "phase": "stop_settle",
+      "time_s": 2.8
+    },
+    {
+      "phase": "standing",
+      "time_s": 3.42
+    },
+    {
+      "phase": "stand_hold",
+      "time_s": 5.92
+    },
+    {
+      "phase": "lie_face_up",
+      "time_s": 6.74
+    },
+    {
+      "phase": "damping",
+      "time_s": 13.14
+    },
+    {
+      "phase": "shutdown_complete",
+      "time_s": 15.14
+    }
+  ],
+  "exit_trigger_time_s": 6.74,
+  "walk_seconds": 2.8
+}

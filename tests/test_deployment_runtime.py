@@ -20,6 +20,9 @@ from src.tasks.freeze_hold.deployment_runtime import (
   RealObservationEstimator,
   RealRobotState,
   RuntimeCPG,
+  JOINT_POSITION_LOWER,
+  JOINT_POSITION_UPPER,
+  WALK_DEFAULT_DOF_POS,
   quat_to_matrix_wxyz,
   leg_forward_kinematics,
 )
@@ -411,6 +414,123 @@ class DeploymentRuntimeTests(unittest.TestCase):
       )
       self.assertLessEqual(float(delta), 0.2 + 1e-6)
       self.assertTrue(np.isfinite(current.joint_target).all())
+
+  def test_deployment_walk_prev_action_matches_official_policy(self) -> None:
+    snapshots = np.load(SNAPSHOTS_PATH)
+    qpos_all = snapshots["qpos"]
+    qvel_all = snapshots["qvel"]
+    controller = DeploymentFreezeController(
+      ONNX_PATH,
+      command=(0.3, 0.0, 0.0),
+    )
+    official = OfficialQ1WalkPolicy(
+      onnx_path=(
+        ROOT
+        / "src"
+        / "assets"
+        / "policies"
+        / "q1_official_walk"
+        / "walk_run.onnx"
+      ),
+      command=(0.3, 0.0, 0.0),
+    )
+    controller.reset(
+      RealRobotState(
+        joint_pos=qpos_all[0, 7:29].astype(np.float64),
+        joint_vel=qvel_all[0, 6:28].astype(np.float64),
+        imu=ImuState(
+          quat_wxyz=qpos_all[0, 3:7].astype(np.float64),
+          angular_velocity=qvel_all[0, 3:6].astype(np.float64),
+        ),
+      )
+    )
+    official.reset(qpos_all[0], qvel_all[0])
+    for step in range(10):
+      state = RealRobotState(
+        joint_pos=qpos_all[step, 7:29].astype(np.float64),
+        joint_vel=qvel_all[step, 6:28].astype(np.float64),
+        imu=ImuState(
+          quat_wxyz=qpos_all[step, 3:7].astype(np.float64),
+          angular_velocity=qvel_all[step, 3:6].astype(np.float64),
+        ),
+      )
+      output = controller.step(
+        state,
+        now_s=step * 0.02,
+        game_state="walk",
+        freeze_cmd=0.0,
+        resume_alpha=1.0,
+      )
+      official_targets, _ = official.infer()
+      np.testing.assert_allclose(
+        output.joint_target,
+        np.clip(
+          official_targets[0],
+          JOINT_POSITION_LOWER,
+          JOINT_POSITION_UPPER,
+        ),
+        atol=1e-5,
+      )
+      np.testing.assert_allclose(
+        controller.prev_action,
+        official.prev_action[0],
+        atol=1e-5,
+      )
+      if step + 1 < 10:
+        official.update_after_step(
+          qpos_all[step + 1],
+          qvel_all[step + 1],
+        )
+
+  def test_deployment_controller_clips_and_rejects_invalid_outputs(self) -> None:
+    controller = DeploymentFreezeController(
+      ONNX_PATH,
+      command=(0.3, 0.0, 0.0),
+    )
+    state = RealRobotState(
+      joint_pos=np.asarray(WALK_DEFAULT_DOF_POS, dtype=np.float64),
+      joint_vel=np.zeros(22, dtype=np.float64),
+      imu=ImuState(
+        quat_wxyz=np.asarray([1.0, 0.0, 0.0, 0.0]),
+        angular_velocity=np.zeros(3),
+      ),
+    )
+    controller.reset(state)
+    controller._infer = lambda state, freeze_cmd: (
+      np.full(22, 100.0, dtype=np.float64),
+      np.zeros(22, dtype=np.float32),
+    )
+    output = controller.step(
+      state,
+      now_s=0.02,
+      game_state="walk",
+      freeze_cmd=0.0,
+      resume_alpha=1.0,
+    )
+    self.assertTrue(np.isfinite(output.joint_target).all())
+    self.assertTrue(
+      np.all(output.joint_target >= JOINT_POSITION_LOWER - 1e-6)
+    )
+    self.assertTrue(
+      np.all(output.joint_target <= JOINT_POSITION_UPPER + 1e-6)
+    )
+    self.assertLessEqual(
+      float(np.max(np.abs(output.joint_target - WALK_DEFAULT_DOF_POS))),
+      0.2 + 1e-6,
+    )
+
+    controller._infer = lambda state, freeze_cmd: (
+      np.full(22, np.nan, dtype=np.float64),
+      np.zeros(22, dtype=np.float32),
+    )
+    with self.assertRaisesRegex(RuntimeError, "non-finite"):
+      controller.step(
+        state,
+        now_s=0.04,
+        game_state="walk",
+        freeze_cmd=0.0,
+        resume_alpha=1.0,
+      )
 
   def test_mudren_loop_and_resume_idle_clear_contract(self) -> None:
     game = SelfTimedWoodenMan(

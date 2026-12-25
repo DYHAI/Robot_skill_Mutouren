@@ -23,7 +23,16 @@ CONFIG_PATH = PACKAGE_ROOT / "config" / "game.json"
 
 
 class BridgeError(RuntimeError):
-  pass
+  def __init__(
+    self,
+    message: str,
+    *,
+    status_code: int | None = None,
+    payload: dict | None = None,
+  ) -> None:
+    super().__init__(message)
+    self.status_code = status_code
+    self.payload = payload
 
 
 def _request_json(
@@ -49,6 +58,25 @@ def _request_json(
   try:
     with request.urlopen(req, timeout=timeout_s) as response:
       raw = response.read().decode("utf-8")
+  except error.HTTPError as exc:
+    raw = exc.read().decode("utf-8", errors="replace")
+    payload = None
+    try:
+      parsed = json.loads(raw)
+      if isinstance(parsed, dict):
+        payload = parsed
+    except json.JSONDecodeError:
+      payload = None
+    detail = (
+      str(payload.get("error", raw[:200]))
+      if isinstance(payload, dict)
+      else raw[:200]
+    )
+    raise BridgeError(
+      f"HTTP {exc.code}: {detail}",
+      status_code=int(exc.code),
+      payload=payload,
+    ) from exc
   except (error.URLError, TimeoutError, OSError) as exc:
     raise BridgeError(str(exc)) from exc
   try:
@@ -58,6 +86,51 @@ def _request_json(
   if not isinstance(result, dict):
     raise BridgeError(f"unexpected response type: {type(result).__name__}")
   return result
+
+
+def _is_stopping_retryable(exc: BridgeError) -> bool:
+  if exc.status_code != 503:
+    return False
+  detail = str(
+    exc.payload.get("error", "") if isinstance(exc.payload, dict) else ""
+  )
+  return "still stopping" in detail.lower() or "stand_hold" in detail.lower()
+
+
+def start_game_with_retry(
+  base_url: str,
+  *,
+  rounds: int,
+  package_root: Path,
+  timeout_s: float = 1.0,
+  retry_seconds: float = 6.0,
+  retry_interval_s: float = 0.2,
+) -> dict:
+  """Retry /start while a previous session is finishing its stop transition."""
+  deadline = time.monotonic() + max(0.0, float(retry_seconds))
+  waited = False
+  while True:
+    try:
+      return _request_json(
+        base_url,
+        "/v1/game/start",
+        {
+          "rounds": rounds,
+          "package_root": str(package_root),
+        },
+        timeout_s=timeout_s,
+      )
+    except BridgeError as exc:
+      if _is_stopping_retryable(exc) and time.monotonic() < deadline:
+        if not waited:
+          print(
+            "MUTOUREN_WAIT_STAND: previous session is still stopping",
+            flush=True,
+          )
+          waited = True
+        time.sleep(max(0.01, float(retry_interval_s)))
+        continue
+      raise
 
 
 def main() -> int:
@@ -71,13 +144,10 @@ def main() -> int:
   rounds = int(config["rounds"])
 
   try:
-    started = _request_json(
+    started = start_game_with_retry(
       base_url,
-      "/v1/game/start",
-      {
-        "rounds": rounds,
-        "package_root": str(PACKAGE_ROOT),
-      },
+      rounds=rounds,
+      package_root=PACKAGE_ROOT,
       timeout_s=1.0,
     )
   except BridgeError as exc:

@@ -65,11 +65,11 @@ stationary. The training `hardware` profile explicitly models this estimator
 error and clamps root/foot speed estimates. The Runner therefore loads
 `media/policies/dwaq_velocity_estimator.onnx` by default; on perturbed
 freeze trajectories DWAQ reduced velocity RMSE from `0.0297` to
-`0.0193 m/s`. Closed-loop deployment validation still showed about 7.8%
-falls under the strongest hardware disturbance profile, matching the true
-velocity oracle; the remaining risk is dominated by 40 ms action latency,
-initial disturbance, and policy robustness. Keep the robot suspended for
-acceptance.
+`0.0193 m/s`. After joint-limit and target-continuity protection were added,
+the latest hardware 1.0 rollout reduced falls from 10.94% (lowest-foot
+baseline) to 7.81% (DWAQ), with hold success 89.06% -> 92.19%. The remaining
+risk is dominated by 40 ms action latency, initial disturbance, and policy
+robustness. Keep the robot suspended for acceptance.
 
 Recovery is implemented inside this deployment runtime by blending the frozen
 target and the ONNX walk target with a 1.2 s smoothstep. The walking history is
@@ -99,11 +99,24 @@ kinematics-only fallback.
 - Upright cosine < 0.45 faults and enters damping
 - Joint target step is limited to 0.2 rad per 50 Hz frame
 - Normal game completion, `/stop`, and heartbeat loss with healthy sensors
-  transition over 2.5 s to the official Q1 `BIPED_STAND_DEFAULT` pose and
-  official standing PD gains, then keep holding stand
-- Tilt/sensor faults and process exit publish damping frames
-  (`stiffness=0`, `damping=5`); exit sends 25 frames for the HAL watchdog
+  first run the official walk policy at zero command until its CPG completes
+  the current step, hold active zero-command balance for 0.6 s, then switch
+  immediately to the official standing PD gains and interpolate targets over
+  2.5 s to `BIPED_STAND_DEFAULT`, then keep holding stand. If a persistent
+  roll/pitch bias prevents the strict `stop_ok` gate, after 4 s the Runner
+  still waits for the next natural CPG crossing but bypasses that gate.
+- Stand entry keeps `target_positions` continuous and relies on the
+  `0.2 rad/frame` limiter to catch up to the measured pose; controller output
+  is checked for finite values and clamped to the Q1 joint limits
+- Graceful process exit (`SIGINT`, `SIGTERM`, `systemctl stop`) or
+  `POST /v1/game/safe_exit` runs `stop walking → stand → official
+  LIE_FACE_UP mimic policy → 2 s damping → exit`; the bundled ONNX/NPZ assets
+  are loaded through NumPy + ONNX Runtime only
+- Tilt/sensor faults publish damping frames (`stiffness=0`, `damping=5`)
+  immediately; exit sends 25 frames for the HAL watchdog. `SIGKILL` or power
+  loss cannot run the lying policy and relies on the HAL watchdog
 - Stop or fault clears queued face/audio calls and displays `idle.png`
+- Natural game end follows the same stale-cue cleanup and idle-face path
 - Fault details are returned by `/v1/game/heartbeat` and `/v1/game/health`
 
 ## Bundle layout
@@ -114,10 +127,13 @@ The RPK contains both layouts:
 media/runner/q1_freeze_runner.py
 media/runner/deployment_runtime.py       # flat layout
 media/runner/dwaq_runtime.py
+media/runner/lie_face_up_runtime.py
 media/runner/face_dispatch.py
 media/runner/self_timed_game.py
 media/runner/face_audio_bridge.py
 media/policies/dwaq_velocity_estimator.onnx
+media/policies/q1_lie_v1.1_20260709.onnx
+media/policies/q1_lie_v1.1_20260709.npz
 src/tasks/freeze_hold/*.py               # canonical layout
 deploy/robot/face_audio_bridge.py
 media/policies/q1_freeze_controller.onnx
@@ -139,6 +155,10 @@ python3 /home/user/q1_mutouren/media/runner/q1_freeze_runner.py \
   --onnx /home/user/q1_mutouren/media/policies/q1_freeze_controller.onnx \
   --http-host 127.0.0.1 --http-port 58120
 ```
+
+The Runner auto-loads the packaged DWAQ and `LIE_FACE_UP` assets from
+`media/policies/`. Use `--no-velocity-estimator`, `--no-safe-exit`, and
+`--safe-exit-timeout 20` to override the defaults.
 
 ## Q1 hardware prerequisites
 

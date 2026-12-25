@@ -1,8 +1,8 @@
 {
   "package": {
     "path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/Robot_skill_Mutouren.rpk",
-    "sha256": "0a63a64ad07b9c071074c198991bbb62a9d2e3b35d3b64712683984372685ec1",
-    "size_bytes": 5195894,
+    "sha256": "7179a551a12797dd9ff439078ff1fc7b13003d391da857c60c3282222db55527",
+    "size_bytes": 6486360,
     "files": [
       "THIRD_PARTY_NOTICES.md",
       "cfg/pkg.yaml",
@@ -23,6 +23,8 @@
       "media/faces/mudren.mp4",
       "media/policies/dwaq_velocity_estimator.onnx",
       "media/policies/q1_freeze_controller.onnx",
+      "media/policies/q1_lie_v1.1_20260709.npz",
+      "media/policies/q1_lie_v1.1_20260709.onnx",
       "media/robot/README.md",
       "media/robot/__init__.py",
       "media/robot/face_audio_bridge.py",
@@ -34,6 +36,7 @@
       "media/runner/dwaq_runtime.py",
       "media/runner/face_audio_bridge.py",
       "media/runner/face_dispatch.py",
+      "media/runner/lie_face_up_runtime.py",
       "media/runner/q1-mutouren-runner.service",
       "media/runner/q1_freeze_runner.py",
       "media/runner/self_timed_game.py",
@@ -46,6 +49,7 @@
       "src/tasks/freeze_hold/deployment_runtime.py",
       "src/tasks/freeze_hold/dwaq_runtime.py",
       "src/tasks/freeze_hold/face_dispatch.py",
+      "src/tasks/freeze_hold/lie_face_up_runtime.py",
       "src/tasks/freeze_hold/self_timed_game.py"
     ]
   },
@@ -133,5 +137,28 @@
       "feature_std": "[0.06084847450256348, 0.052310772240161896, 0.011040033772587776, 0.2127339243888855, 0.20325390994548798, 0.23340897262096405, 0.19850033521652222, 0.08623265475034714, 0.08132391422986984, 0.1924595981836319, 0.12528543174266815, 0.033173058182001114, 0.11410590261220932, 0.09500294178724289, 0.10401606559753418, 0.1941506713628769, 0.14216037094593048, 0.05844845250248909, 0.07854495942592621, 0.04817751795053482, 0.08520567417144775, 0.02898808941245079, 0.04422885179519653, 0.11131751537322998, 0.09386500716209412, 0.04614557325839996, 0.07329503446817398, 0.028891026973724365, 0.08054213225841522, 0.057062044739723206, 0.06046038866043091, 0.10091125965118408, 0.08918416500091553, 0.05656406655907631, 0.07993026077747345, 0.057042766362428665, 0.059291329234838486, 0.10173506289720535, 0.08578256517648697, 0.05675517022609711, 0.06131744757294655, 0.05637284740805626, 0.05778959393501282, 0.05386347696185112, 0.05743672698736191, 0.059428390115499496, 0.05505283176898956, 0.05450309440493584, 0.05707933008670807, 0.053946979343891144, 0.05247878283262253, 0.028542928397655487, 0.009041217155754566, 0.03681507706642151, 0.03878215700387955, 0.009204951114952564, 0.1336006224155426, 0.05362124368548393, 0.03147662431001663]"
     }
   },
-  "runtime_note": "Standard RPK runtime orchestrates the skill session through the local bridge. The companion 50 Hz motion Runner loads the ONNX and sets freeze_cmd=1 in the same control tick as the mudren cue. The DWAQ history velocity estimator supplies base_lin_vel_b to that controller."
+  "lie_face_up": {
+    "onnx_path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/q1_lie_v1.1_20260709.onnx",
+    "onnx_sha256": "cdabe95892aff3feb014bea7f78b9084ce4deb034fae5be88239fa32e61e9259",
+    "onnx_size_bytes": 916378,
+    "trajectory_path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/q1_lie_v1.1_20260709.npz",
+    "trajectory_sha256": "99d6dba6cb56ed7761975e23c0b34d1386cb7ef4b5bf09e748c6cec815b7c363",
+    "trajectory_size_bytes": 490754,
+    "onnx_inputs": {
+      "obs": [
+        1,
+        119
+      ]
+    },
+    "onnx_outputs": {
+      "actions": [
+        1,
+        22
+      ]
+    },
+    "trajectory_frames": 320,
+    "trajectory_fps": 50.0,
+    "trajectory_duration_s": 6.38
+  },
+  "runtime_note": "Standard RPK runtime orchestrates the skill session through the local bridge. The companion 50 Hz motion Runner loads the ONNX and sets freeze_cmd=1 in the same control tick as the mudren cue. The DWAQ history velocity estimator supplies base_lin_vel_b to that controller. Graceful shutdown stops walking, transitions to BIPED_STAND_DEFAULT, then runs the official LIE_FACE_UP policy before damping."
 }

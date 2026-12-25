@@ -9,10 +9,13 @@ import shutil
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import onnx
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LIE_ONNX_FILENAME = "q1_lie_v1.1_20260709.onnx"
+LIE_NPZ_FILENAME = "q1_lie_v1.1_20260709.npz"
 
 
 def _default_onnx_path() -> Path:
@@ -26,6 +29,17 @@ def _default_onnx_path() -> Path:
       / "q1_official_walk"
       / "q1_freeze_controller.onnx"
     ),
+  )
+  for candidate in candidates:
+    if candidate.is_file():
+      return candidate
+  return candidates[-1]
+
+
+def _default_lie_path(filename: str) -> Path:
+  candidates = (
+    ROOT / "dist" / filename,
+    ROOT / "src" / "assets" / "policies" / "q1_lie_face_up" / filename,
   )
   for candidate in candidates:
     if candidate.is_file():
@@ -57,6 +71,16 @@ def parse_args() -> argparse.Namespace:
         / "dwaq_velocity_estimator.onnx"
       )
     ),
+  )
+  parser.add_argument(
+    "--lie-onnx",
+    type=Path,
+    default=_default_lie_path(LIE_ONNX_FILENAME),
+  )
+  parser.add_argument(
+    "--lie-trajectory",
+    type=Path,
+    default=_default_lie_path(LIE_NPZ_FILENAME),
   )
   parser.add_argument(
     "--output-dir",
@@ -149,6 +173,64 @@ def verify_velocity_onnx(path: Path) -> dict:
   }
 
 
+def verify_lie_assets(onnx_path: Path, npz_path: Path) -> dict:
+  model = onnx.load(str(onnx_path))
+  onnx.checker.check_model(model)
+  inputs = {
+    item.name: [
+      int(dim.dim_value) if dim.dim_value else dim.dim_param
+      for dim in item.type.tensor_type.shape.dim
+    ]
+    for item in model.graph.input
+  }
+  outputs = {
+    item.name: [
+      int(dim.dim_value) if dim.dim_value else dim.dim_param
+      for dim in item.type.tensor_type.shape.dim
+    ]
+    for item in model.graph.output
+  }
+  if inputs != {"obs": [1, 119]}:
+    raise RuntimeError(f"Unexpected LIE_FACE_UP ONNX inputs: {inputs}")
+  if outputs != {"actions": [1, 22]}:
+    raise RuntimeError(f"Unexpected LIE_FACE_UP ONNX outputs: {outputs}")
+  with np.load(npz_path) as data:
+    for name in ("joint_pos", "joint_vel", "body_quat_w"):
+      if name not in data:
+        raise RuntimeError(
+          f"LIE_FACE_UP trajectory missing {name!r}: {npz_path}"
+        )
+    joint_pos = np.asarray(data["joint_pos"])
+    joint_vel = np.asarray(data["joint_vel"])
+    body_quat = np.asarray(data["body_quat_w"])
+    fps = (
+      float(np.asarray(data["fps"]).reshape(-1)[0])
+      if "fps" in data
+      else 50.0
+    )
+  if joint_pos.ndim != 2 or joint_pos.shape[1] != 22:
+    raise RuntimeError(
+      f"Unexpected LIE_FACE_UP joint_pos shape: {joint_pos.shape}"
+    )
+  if joint_vel.shape != joint_pos.shape:
+    raise RuntimeError(
+      f"Unexpected LIE_FACE_UP joint_vel shape: {joint_vel.shape}"
+    )
+  if body_quat.ndim not in (2, 3) or body_quat.shape[-1] != 4:
+    raise RuntimeError(
+      f"Unexpected LIE_FACE_UP body_quat_w shape: {body_quat.shape}"
+    )
+  if not np.isfinite(fps) or fps <= 0.0:
+    raise RuntimeError(f"Invalid LIE_FACE_UP trajectory fps: {fps}")
+  return {
+    "onnx_inputs": inputs,
+    "onnx_outputs": outputs,
+    "trajectory_frames": int(joint_pos.shape[0]),
+    "trajectory_fps": fps,
+    "trajectory_duration_s": float((joint_pos.shape[0] - 1) / fps),
+  }
+
+
 def add_file(
   archive: zipfile.ZipFile,
   source: Path,
@@ -178,6 +260,14 @@ def main() -> None:
     raise FileNotFoundError(
       f"DWAQ velocity ONNX not found: {velocity_onnx_source}"
     )
+  lie_onnx_source = args.lie_onnx.expanduser().resolve()
+  if not lie_onnx_source.exists():
+    raise FileNotFoundError(f"LIE_FACE_UP ONNX not found: {lie_onnx_source}")
+  lie_npz_source = args.lie_trajectory.expanduser().resolve()
+  if not lie_npz_source.exists():
+    raise FileNotFoundError(
+      f"LIE_FACE_UP trajectory not found: {lie_npz_source}"
+    )
   output_dir = args.output_dir.expanduser().resolve()
   output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -198,6 +288,7 @@ def main() -> None:
     "deployment_runtime.py",
     "dwaq_runtime.py",
     "face_dispatch.py",
+    "lie_face_up_runtime.py",
     "self_timed_game.py",
   )
   required_audio = (
@@ -230,12 +321,19 @@ def main() -> None:
 
   contract = verify_onnx(onnx_source)
   velocity_contract = verify_velocity_onnx(velocity_onnx_source)
+  lie_contract = verify_lie_assets(lie_onnx_source, lie_npz_source)
   dist_onnx = output_dir / "q1_freeze_controller.onnx"
   if onnx_source.resolve() != dist_onnx.resolve():
     shutil.copy2(onnx_source, dist_onnx)
   dist_velocity_onnx = output_dir / "dwaq_velocity_estimator.onnx"
   if velocity_onnx_source.resolve() != dist_velocity_onnx.resolve():
     shutil.copy2(velocity_onnx_source, dist_velocity_onnx)
+  dist_lie_onnx = output_dir / LIE_ONNX_FILENAME
+  if lie_onnx_source.resolve() != dist_lie_onnx.resolve():
+    shutil.copy2(lie_onnx_source, dist_lie_onnx)
+  dist_lie_npz = output_dir / LIE_NPZ_FILENAME
+  if lie_npz_source.resolve() != dist_lie_npz.resolve():
+    shutil.copy2(lie_npz_source, dist_lie_npz)
   contract_path = output_dir / "q1_freeze_controller_contract.json"
   shutil.copy2(
     package_source / "config" / "onnx_contract.json",
@@ -300,6 +398,16 @@ def main() -> None:
       velocity_onnx_source,
       "media/policies/dwaq_velocity_estimator.onnx",
     )
+    add_file(
+      archive,
+      lie_onnx_source,
+      f"media/policies/{LIE_ONNX_FILENAME}",
+    )
+    add_file(
+      archive,
+      lie_npz_source,
+      f"media/policies/{LIE_NPZ_FILENAME}",
+    )
     for path in sorted(robot_source.glob("*")):
       if path.is_file():
         add_file(archive, path, f"media/robot/{path.name}")
@@ -347,6 +455,7 @@ def main() -> None:
       "src/tasks/freeze_hold/deployment_runtime.py",
       "src/tasks/freeze_hold/dwaq_runtime.py",
       "src/tasks/freeze_hold/face_dispatch.py",
+      "src/tasks/freeze_hold/lie_face_up_runtime.py",
       "src/tasks/freeze_hold/self_timed_game.py",
       "deploy/__init__.py",
       "deploy/robot/__init__.py",
@@ -356,12 +465,15 @@ def main() -> None:
       "readme.md",
       "media/policies/q1_freeze_controller.onnx",
       "media/policies/dwaq_velocity_estimator.onnx",
+      f"media/policies/{LIE_ONNX_FILENAME}",
+      f"media/policies/{LIE_NPZ_FILENAME}",
       *{f"media/audio/{name}" for name in required_audio},
       *{f"media/faces/{name}" for name in required_faces},
       "media/runner/q1_freeze_runner.py",
       "media/runner/deployment_runtime.py",
       "media/runner/dwaq_runtime.py",
       "media/runner/face_dispatch.py",
+      "media/runner/lie_face_up_runtime.py",
       "media/runner/self_timed_game.py",
       "media/runner/face_audio_bridge.py",
       "media/runner/q1-mutouren-runner.service",
@@ -383,6 +495,8 @@ def main() -> None:
 
   onnx_sha = sha256_file(dist_onnx)
   velocity_onnx_sha = sha256_file(dist_velocity_onnx)
+  lie_onnx_sha = sha256_file(dist_lie_onnx)
+  lie_npz_sha = sha256_file(dist_lie_npz)
   rpk_sha = sha256_file(rpk_path)
   (output_dir / "q1_freeze_controller.onnx.sha256").write_text(
     f"{onnx_sha}  {dist_onnx.name}\n",
@@ -390,6 +504,14 @@ def main() -> None:
   )
   (output_dir / "dwaq_velocity_estimator.onnx.sha256").write_text(
     f"{velocity_onnx_sha}  {dist_velocity_onnx.name}\n",
+    encoding="utf-8",
+  )
+  (output_dir / f"{LIE_ONNX_FILENAME}.sha256").write_text(
+    f"{lie_onnx_sha}  {dist_lie_onnx.name}\n",
+    encoding="utf-8",
+  )
+  (output_dir / f"{LIE_NPZ_FILENAME}.sha256").write_text(
+    f"{lie_npz_sha}  {dist_lie_npz.name}\n",
     encoding="utf-8",
   )
   (output_dir / f"{args.package_name}.rpk.sha256").write_text(
@@ -417,11 +539,22 @@ def main() -> None:
       "size_bytes": dist_velocity_onnx.stat().st_size,
       **velocity_contract,
     },
+    "lie_face_up": {
+      "onnx_path": str(dist_lie_onnx),
+      "onnx_sha256": lie_onnx_sha,
+      "onnx_size_bytes": dist_lie_onnx.stat().st_size,
+      "trajectory_path": str(dist_lie_npz),
+      "trajectory_sha256": lie_npz_sha,
+      "trajectory_size_bytes": dist_lie_npz.stat().st_size,
+      **lie_contract,
+    },
     "runtime_note": (
       "Standard RPK runtime orchestrates the skill session through the local "
       "bridge. The companion 50 Hz motion Runner loads the ONNX and sets "
       "freeze_cmd=1 in the same control tick as the mudren cue. The DWAQ "
-      "history velocity estimator supplies base_lin_vel_b to that controller."
+      "history velocity estimator supplies base_lin_vel_b to that controller. "
+      "Graceful shutdown stops walking, transitions to BIPED_STAND_DEFAULT, "
+      "then runs the official LIE_FACE_UP policy before damping."
     ),
   }
   manifest_path = output_dir / "Robot_skill_Mutouren_manifest.json"
@@ -438,6 +571,16 @@ def main() -> None:
     f"({dist_velocity_onnx.stat().st_size} bytes)"
   )
   print(f"[OK] SHA256: {velocity_onnx_sha}")
+  print(
+    f"[OK] LIE ONNX: {dist_lie_onnx} "
+    f"({dist_lie_onnx.stat().st_size} bytes)"
+  )
+  print(f"[OK] SHA256: {lie_onnx_sha}")
+  print(
+    f"[OK] LIE NPZ: {dist_lie_npz} "
+    f"({dist_lie_npz.stat().st_size} bytes)"
+  )
+  print(f"[OK] SHA256: {lie_npz_sha}")
   print(f"[OK] Manifest: {manifest_path}")
 
 
