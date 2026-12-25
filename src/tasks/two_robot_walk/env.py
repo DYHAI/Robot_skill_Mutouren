@@ -30,7 +30,7 @@ from src.tasks.forward_walk.official_walk_torch import (
 )
 
 
-PLATFORM_RADIUS = 2.15
+PLATFORM_RADIUS = 3.20
 PLATFORM_TOP = 0.030
 PLATFORM_THICKNESS = 0.060
 ROBOT_START_X = -1.05

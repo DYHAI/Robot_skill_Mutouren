@@ -1,0 +1,151 @@
+{
+  "task": "q1_self_timed_mutouren_three_rounds",
+  "seed": 7,
+  "rounds": 3,
+  "control_hz": 50,
+  "video": {
+    "path": "/home/ding/main/Program/Robot_skill_Mutouren/media/videos/three_rounds_self_timed/q1_self_timed_three_rounds_face.mp4",
+    "frames": 1150,
+    "duration_s": 23.0,
+    "fps": 50,
+    "width": 1920,
+    "height": 1080,
+    "background_music": false,
+    "face_projected_directly_on_head_screens": true
+  },
+  "cues": [
+    {
+      "round": 1,
+      "label": "1",
+      "audio_key": "count_1",
+      "time_s": 0.8,
+      "freeze_cmd": 0,
+      "gap_after_s": 0.9857491472497435
+    },
+    {
+      "round": 1,
+      "label": "2",
+      "audio_key": "count_2",
+      "time_s": 2.06,
+      "freeze_cmd": 0,
+      "gap_after_s": 0.7262737608867529
+    },
+    {
+      "round": 1,
+      "label": "3",
+      "audio_key": "count_3",
+      "time_s": 3.08,
+      "freeze_cmd": 0,
+      "gap_after_s": 2.778270655639488
+    },
+    {
+      "round": 1,
+      "label": "木头人",
+      "audio_key": "mudren",
+      "time_s": 6.2,
+      "freeze_cmd": 1,
+      "gap_after_s": null
+    },
+    {
+      "round": 2,
+      "label": "1",
+      "audio_key": "count_1",
+      "time_s": 9.6,
+      "freeze_cmd": 0,
+      "gap_after_s": 0.6086544300013141
+    },
+    {
+      "round": 2,
+      "label": "2",
+      "audio_key": "count_2",
+      "time_s": 10.48,
+      "freeze_cmd": 0,
+      "gap_after_s": 1.3038230064600338
+    },
+    {
+      "round": 2,
+      "label": "3",
+      "audio_key": "count_3",
+      "time_s": 12.08,
+      "freeze_cmd": 0,
+      "gap_after_s": 1.7799112091940494
+    },
+    {
+      "round": 2,
+      "label": "木头人",
+      "audio_key": "mudren",
+      "time_s": 14.2,
+      "freeze_cmd": 1,
+      "gap_after_s": null
+    },
+    {
+      "round": 3,
+      "label": "1",
+      "audio_key": "count_1",
+      "time_s": 17.6,
+      "freeze_cmd": 0,
+      "gap_after_s": 0.5869983871620602
+    },
+    {
+      "round": 3,
+      "label": "2",
+      "audio_key": "count_2",
+      "time_s": 18.46,
+      "freeze_cmd": 0,
+      "gap_after_s": 1.2611535997841303
+    },
+    {
+      "round": 3,
+      "label": "3",
+      "audio_key": "count_3",
+      "time_s": 20.02,
+      "freeze_cmd": 0,
+      "gap_after_s": 0.6312348045469471
+    },
+    {
+      "round": 3,
+      "label": "木头人",
+      "audio_key": "mudren",
+      "time_s": 21.0,
+      "freeze_cmd": 1,
+      "gap_after_s": null
+    }
+  ],
+  "freezes": [
+    {
+      "round": 1,
+      "freeze_time_s": 6.2,
+      "pose_rmse_a_rad": 0.037723079323768616,
+      "pose_rmse_b_rad": 0.03718120977282524,
+      "final_speed_a_mps": 0.0043791779316961765,
+      "final_speed_b_mps": 0.004398792050778866,
+      "upright_min": 0.9993100166320801
+    },
+    {
+      "round": 2,
+      "freeze_time_s": 14.2,
+      "pose_rmse_a_rad": 0.050374239683151245,
+      "pose_rmse_b_rad": 0.04991479590535164,
+      "final_speed_a_mps": 0.0063574970699846745,
+      "final_speed_b_mps": 0.0063275969587266445,
+      "upright_min": 0.9989720582962036
+    },
+    {
+      "round": 3,
+      "freeze_time_s": 21.0,
+      "pose_rmse_a_rad": 0.037379588931798935,
+      "pose_rmse_b_rad": 0.037169449031353,
+      "final_speed_a_mps": 0.004960321821272373,
+      "final_speed_b_mps": 0.004976761527359486,
+      "upright_min": 0.9985570311546326
+    }
+  ],
+  "fell": false,
+  "upright_min": 0.9967472553253174,
+  "face_files": {
+    "count_1": "/home/ding/main/Program/Robot_skill_Mutouren/deploy/face_videos/count_1.mp4",
+    "count_2": "/home/ding/main/Program/Robot_skill_Mutouren/deploy/face_videos/count_2.mp4",
+    "count_3": "/home/ding/main/Program/Robot_skill_Mutouren/deploy/face_videos/count_3.mp4",
+    "mudren": "/home/ding/main/Program/Robot_skill_Mutouren/deploy/face_videos/mudren.mp4"
+  }
+}

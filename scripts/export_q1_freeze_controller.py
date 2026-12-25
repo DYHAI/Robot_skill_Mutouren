@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import onnx
 import torch
 
+from src.tasks.forward_walk.official_walk import JOINT_NAMES
 from src.tasks.freeze_hold.combined_controller import Q1FreezeAwareController
 
 
@@ -53,6 +55,32 @@ def main() -> None:
     do_constant_folding=True,
     dynamo=False,
   )
+  model = onnx.load(str(output))
+  metadata = {
+    "q1_freeze_contract_version": "1",
+    "policy_control_hz": "50",
+    "joint_count": "22",
+    "joint_names": ",".join(JOINT_NAMES),
+    "walk_current_shape": "1,71",
+    "walk_history_shape": "1,355",
+    "freeze_obs_shape": "1,135",
+    "freeze_cmd_shape": "1,1",
+    "freeze_cmd_semantics": "0=walk,1=freeze_hold",
+    "freeze_cmd_obs_index": "121",
+    "hold_joint_slice": "55:77",
+    "action_scale": "0.5",
+    "joint_target_step_limit_rad": "0.2",
+    "global_hz": "500",
+  }
+  existing = {item.key: item for item in model.metadata_props}
+  for key, value in metadata.items():
+    if key in existing:
+      existing[key].value = value
+    else:
+      item = model.metadata_props.add()
+      item.key = key
+      item.value = value
+  onnx.save(model, str(output))
   print(f"[INFO] Exported combined controller: {output}", flush=True)
   print(
     "[INFO] Inputs: walk_current(1,71), walk_history(1,355), "

@@ -1,0 +1,138 @@
+{
+  "contract_version": 1,
+  "model": "q1_freeze_controller.onnx",
+  "control_hz": 50,
+  "global_control_hz": 500,
+  "joint_names": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_roll_joint",
+    "waist_yaw_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint"
+  ],
+  "inputs": {
+    "walk_current": [1, 71],
+    "walk_history": [1, 355],
+    "freeze_obs": [1, 135],
+    "freeze_cmd": [1, 1]
+  },
+  "outputs": {
+    "joint_target": [1, 22],
+    "raw_action": [1, 22]
+  },
+  "freeze_cmd": {
+    "walk": 0,
+    "freeze_hold": 1,
+    "freeze_obs_index": 121,
+    "atomic_event": "The same 50 Hz GameTick that emits the mudren audio cue sets freeze_cmd=1."
+  },
+  "freeze_obs_layout": {
+    "0:3": "projected_gravity",
+    "3:6": "base_linear_velocity_body",
+    "6:9": "base_angular_velocity_body",
+    "9:10": "root_height",
+    "10:11": "hold_root_height",
+    "11:33": "joint_position",
+    "33:55": "scaled_joint_velocity",
+    "55:77": "hold_joint_position",
+    "77:99": "joint_error",
+    "99:121": "scaled_last_residual",
+    "121:122": "freeze_cmd",
+    "122:123": "scaled_freeze_age",
+    "123:129": "foot_position_body",
+    "129:135": "foot_velocity_body"
+  },
+  "walk_current_layout": {
+    "0:3": "base_angular_velocity",
+    "3:4": "roll",
+    "4:5": "pitch",
+    "5:8": "scaled_velocity_command",
+    "8:10": "cpg_pattern",
+    "10:32": "joint_position_minus_walk_default",
+    "32:54": "scaled_joint_velocity",
+    "54:67": "previous_13d_action",
+    "67:71": "cpg_state"
+  },
+  "walk_history": "5 x 71, oldest frame first",
+  "hardware_observation_estimator": {
+    "ankle_sole_height_m": 0.041,
+    "root_height": "lowest ankle relative to pelvis with calibrated sole offset",
+    "root_linear_velocity": "inferred from the lowest support foot rigid-body kinematics",
+    "root_linear_velocity_clamp_mps": 0.8,
+    "foot_velocity_clamp_mps": 1.5,
+    "angular_velocity_frame": "pelvis body frame (sensor_msgs/Imu)",
+    "imu_roll_offset_rad": 0.0,
+    "imu_pitch_offset_rad": 0.0,
+    "cpg": "matches the official Q1 walk_runtime transition and stop logic",
+    "history_order": "updated from the next hardware state before the next 50 Hz inference"
+  },
+  "onnx_runtime": {
+    "provider": "CPUExecutionProvider",
+    "intra_op_num_threads": 1,
+    "inter_op_num_threads": 1,
+    "execution_mode": "ORT_SEQUENTIAL",
+    "aligned_with": "QyroTech mc_framework_q1"
+  },
+  "velocity_estimator": {
+    "model": "dwaq_velocity_estimator.onnx",
+    "type": "DWAQ/DreamWaQ-style CENet history encoder",
+    "history_length": 10,
+    "feature_dim": 59,
+    "feature_layout": {
+      "0:3": "projected_gravity",
+      "3:6": "base_angular_velocity_body",
+      "6:28": "joint_position",
+      "28:50": "scaled_joint_velocity",
+      "50:56": "foot_position_body",
+      "56:59": "lowest_foot_linear_velocity_prior_body"
+    },
+    "inputs": {
+      "history": [1, 10, 59]
+    },
+    "outputs": {
+      "velocity": [1, 3],
+      "latent_mu": [1, 16],
+      "latent_log_std": [1, 16]
+    },
+    "integration": "velocity(3) replaces base_lin_vel_b and its delta is added to both foot velocity observations"
+  },
+  "ros2": {
+    "joint_state_topic": "/aima/hal/joint/state",
+    "imu_state_topic": "/aima/hal/imu/state",
+    "joint_command_topic": "/aima/hal/joint/command",
+    "play_emotion_service": "/aimdk_5Fmsgs/srv/PlayEmotion",
+    "play_audio_service": "/aimdk_5Fmsgs/srv/PlayAudioFile",
+    "audio_pkg_name": "robot_skill_mutouren"
+  },
+  "safety": {
+    "joint_target_step_limit_rad": 0.2,
+    "target_step_limit_mirrored_in_training": true,
+    "state_timeout_s": 0.15,
+    "heartbeat_timeout_s": 1.5,
+    "tilt_upright_cosine_limit": 0.45,
+    "damping_on_exit": {
+      "stiffness": 0.0,
+      "damping": 5.0
+    },
+    "clear_face_to_idle_on_stop_or_fault": true,
+    "requires_remote_emergency_stop": true,
+    "requires_suspended_first_hardware_test": true
+  }
+}

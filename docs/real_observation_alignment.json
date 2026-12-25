@@ -1,0 +1,80 @@
+{
+  "snapshot_bank": "/home/ding/main/Program/Robot_skill_Mutouren/data/official_walk_snapshots.npz",
+  "samples": 425,
+  "overall": {
+    "rmse": 0.001377259332831729,
+    "max_abs": 0.0467885423669453
+  },
+  "groups": {
+    "projected_gravity": {
+      "slice": "0:3",
+      "rmse": 9.66396089345664e-09,
+      "max_abs": 2.9757919572936942e-08
+    },
+    "root_lin_vel_b": {
+      "slice": "3:6",
+      "rmse": 0.005333709301913303,
+      "max_abs": 0.04678854201612856
+    },
+    "root_ang_vel_b": {
+      "slice": "6:9",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "root_height": {
+      "slice": "9:10",
+      "rmse": 0.0001373854287873587,
+      "max_abs": 0.0003542602062225342
+    },
+    "hold_root_height": {
+      "slice": "10:11",
+      "rmse": 0.0001373854287873587,
+      "max_abs": 0.0003542602062225342
+    },
+    "joint_pos": {
+      "slice": "11:33",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "joint_vel_scaled": {
+      "slice": "33:55",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "hold_joint_pos": {
+      "slice": "55:77",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "joint_error": {
+      "slice": "77:99",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "last_residual_scaled": {
+      "slice": "99:121",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "freeze_cmd": {
+      "slice": "121:122",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "freeze_age_scaled": {
+      "slice": "122:123",
+      "rmse": 0.0,
+      "max_abs": 0.0
+    },
+    "foot_rel_b": {
+      "slice": "123:129",
+      "rmse": 5.110963152018911e-09,
+      "max_abs": 1.4884912247214999e-08
+    },
+    "foot_vel_b": {
+      "slice": "129:135",
+      "rmse": 0.00533370926542153,
+      "max_abs": 0.0467885423669453
+    }
+  }
+}

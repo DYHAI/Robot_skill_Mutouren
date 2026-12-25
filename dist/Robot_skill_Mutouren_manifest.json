@@ -1,0 +1,137 @@
+{
+  "package": {
+    "path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/Robot_skill_Mutouren.rpk",
+    "sha256": "0a63a64ad07b9c071074c198991bbb62a9d2e3b35d3b64712683984372685ec1",
+    "size_bytes": 5195894,
+    "files": [
+      "THIRD_PARTY_NOTICES.md",
+      "cfg/pkg.yaml",
+      "config/game.json",
+      "config/onnx_contract.json",
+      "deploy/__init__.py",
+      "deploy/robot/__init__.py",
+      "deploy/robot/face_audio_bridge.py",
+      "install_robot_runtime.sh",
+      "media/audio/count_1.wav",
+      "media/audio/count_2.wav",
+      "media/audio/count_3.wav",
+      "media/audio/mudren.wav",
+      "media/faces/count_1.mp4",
+      "media/faces/count_2.mp4",
+      "media/faces/count_3.mp4",
+      "media/faces/idle.png",
+      "media/faces/mudren.mp4",
+      "media/policies/dwaq_velocity_estimator.onnx",
+      "media/policies/q1_freeze_controller.onnx",
+      "media/robot/README.md",
+      "media/robot/__init__.py",
+      "media/robot/face_audio_bridge.py",
+      "media/robot/q1-mutouren-face-audio.service",
+      "media/robot/q1_face_audio_smoke.py",
+      "media/runner/README.md",
+      "media/runner/__init__.py",
+      "media/runner/deployment_runtime.py",
+      "media/runner/dwaq_runtime.py",
+      "media/runner/face_audio_bridge.py",
+      "media/runner/face_dispatch.py",
+      "media/runner/q1-mutouren-runner.service",
+      "media/runner/q1_freeze_runner.py",
+      "media/runner/self_timed_game.py",
+      "q1_ros_env.sh",
+      "readme.md",
+      "src/__init__.py",
+      "src/main.py",
+      "src/tasks/__init__.py",
+      "src/tasks/freeze_hold/__init__.py",
+      "src/tasks/freeze_hold/deployment_runtime.py",
+      "src/tasks/freeze_hold/dwaq_runtime.py",
+      "src/tasks/freeze_hold/face_dispatch.py",
+      "src/tasks/freeze_hold/self_timed_game.py"
+    ]
+  },
+  "onnx": {
+    "path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/q1_freeze_controller.onnx",
+    "sha256": "8eba3e7d3e6906b919724d433522064a38e4270b99179762763eaeb291416d37",
+    "size_bytes": 2065342,
+    "inputs": {
+      "walk_current": [
+        1,
+        71
+      ],
+      "walk_history": [
+        1,
+        355
+      ],
+      "freeze_obs": [
+        1,
+        135
+      ],
+      "freeze_cmd": [
+        1,
+        1
+      ]
+    },
+    "outputs": {
+      "joint_target": [
+        1,
+        22
+      ],
+      "raw_action": [
+        1,
+        22
+      ]
+    },
+    "metadata": {
+      "q1_freeze_contract_version": "1",
+      "policy_control_hz": "50",
+      "joint_count": "22",
+      "joint_names": "left_hip_pitch_joint,left_hip_roll_joint,left_hip_yaw_joint,left_knee_joint,left_ankle_pitch_joint,left_ankle_roll_joint,right_hip_pitch_joint,right_hip_roll_joint,right_hip_yaw_joint,right_knee_joint,right_ankle_pitch_joint,right_ankle_roll_joint,waist_roll_joint,waist_yaw_joint,left_shoulder_pitch_joint,left_shoulder_roll_joint,left_shoulder_yaw_joint,left_elbow_joint,right_shoulder_pitch_joint,right_shoulder_roll_joint,right_shoulder_yaw_joint,right_elbow_joint",
+      "walk_current_shape": "1,71",
+      "walk_history_shape": "1,355",
+      "freeze_obs_shape": "1,135",
+      "freeze_cmd_shape": "1,1",
+      "freeze_cmd_semantics": "0=walk,1=freeze_hold",
+      "freeze_cmd_obs_index": "121",
+      "hold_joint_slice": "55:77",
+      "action_scale": "0.5",
+      "joint_target_step_limit_rad": "0.2",
+      "global_hz": "500"
+    }
+  },
+  "velocity_estimator": {
+    "path": "/home/ding/main/Program/Robot_skill_Mutouren/dist/dwaq_velocity_estimator.onnx",
+    "sha256": "af950fa36a0ab00b1807974524d63bf1354889441743a62c5e81d395e0d3099c",
+    "size_bytes": 1891088,
+    "inputs": {
+      "history": [
+        1,
+        10,
+        59
+      ]
+    },
+    "outputs": {
+      "velocity": [
+        1,
+        3
+      ],
+      "latent_mu": [
+        1,
+        16
+      ],
+      "latent_log_std": [
+        1,
+        16
+      ]
+    },
+    "metadata": {
+      "qyro_dwaq_contract_version": "1",
+      "history_length": "10",
+      "feature_dim": "59",
+      "feature_layout": "{\"projected_gravity\":[0,3],\"base_ang_vel\":[3,6],\"joint_pos\":[6,28],\"joint_vel_scaled\":[28,50],\"foot_rel_b\":[50,56],\"leg_lin_vel_b_prior\":[56,59]}",
+      "output_layout": "velocity(3),latent_mu(16),latent_log_std(16)",
+      "feature_mean": "[0.05428912490606308, -0.0012142433552071452, -0.9954136610031128, 0.0016889115795493126, 0.016384968534111977, -0.010593743063509464, -0.24574564397335052, -0.017485767602920532, -0.02174156717956066, 0.424026757478714, -0.24494922161102295, 0.004692153073847294, -0.20826300978660583, 0.04282011836767197, 0.08189419656991959, 0.40573927760124207, -0.257059246301651, -0.027827482670545578, -0.022116441279649734, 0.004527458921074867, 0.019437281414866447, 0.2294413149356842, 0.04594001546502113, 0.9541856050491333, -0.07243894040584564, -0.2614079713821411, 0.03846161812543869, 1.0113766193389893, -0.0007709382916800678, 0.0007101762457750738, 0.0032209251075983047, 0.0005298792384564877, -0.001665192423388362, -3.984807335655205e-05, 0.00038959115045145154, -0.0008422693936154246, 0.0010810671374201775, 0.00022973059094510972, -0.003334003034979105, 0.0010969249997287989, -0.00026010232977569103, 0.0004202751151751727, 0.0006760336691513658, -0.00011151179933222011, 0.0023036410566419363, -0.001487051136791706, -0.004720591939985752, -0.0022090079728513956, 0.0019395867129787803, -0.0005569778149947524, 0.007965261116623878, 0.08405626565217972, -0.37013325095176697, 0.00010873394057853147, -0.08017845451831818, -0.37146347761154175, 0.07999692857265472, 0.0054862541146576405, -0.00015424891898874193]",
+      "feature_std": "[0.06084847450256348, 0.052310772240161896, 0.011040033772587776, 0.2127339243888855, 0.20325390994548798, 0.23340897262096405, 0.19850033521652222, 0.08623265475034714, 0.08132391422986984, 0.1924595981836319, 0.12528543174266815, 0.033173058182001114, 0.11410590261220932, 0.09500294178724289, 0.10401606559753418, 0.1941506713628769, 0.14216037094593048, 0.05844845250248909, 0.07854495942592621, 0.04817751795053482, 0.08520567417144775, 0.02898808941245079, 0.04422885179519653, 0.11131751537322998, 0.09386500716209412, 0.04614557325839996, 0.07329503446817398, 0.028891026973724365, 0.08054213225841522, 0.057062044739723206, 0.06046038866043091, 0.10091125965118408, 0.08918416500091553, 0.05656406655907631, 0.07993026077747345, 0.057042766362428665, 0.059291329234838486, 0.10173506289720535, 0.08578256517648697, 0.05675517022609711, 0.06131744757294655, 0.05637284740805626, 0.05778959393501282, 0.05386347696185112, 0.05743672698736191, 0.059428390115499496, 0.05505283176898956, 0.05450309440493584, 0.05707933008670807, 0.053946979343891144, 0.05247878283262253, 0.028542928397655487, 0.009041217155754566, 0.03681507706642151, 0.03878215700387955, 0.009204951114952564, 0.1336006224155426, 0.05362124368548393, 0.03147662431001663]"
+    }
+  },
+  "runtime_note": "Standard RPK runtime orchestrates the skill session through the local bridge. The companion 50 Hz motion Runner loads the ONNX and sets freeze_cmd=1 in the same control tick as the mudren cue. The DWAQ history velocity estimator supplies base_lin_vel_b to that controller."
+}

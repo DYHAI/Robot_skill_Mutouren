@@ -1,0 +1,50 @@
+{
+  "bridge_url_default": "http://127.0.0.1:58120",
+  "heartbeat_interval_s": 0.1,
+  "skill_timeout_s": 180.0,
+  "rounds": 2,
+  "timing": {
+    "initial_delay_s": 0.8,
+    "after_1_gap_s": [0.5, 2.0],
+    "after_2_gap_s": [0.5, 2.0],
+    "after_3_gap_s": [0.5, 4.0],
+    "audio_1_duration_s": 0.256848,
+    "audio_2_duration_s": 0.280272,
+    "audio_3_duration_s": 0.330975,
+    "audio_freeze_duration_s": 0.602766,
+    "hold_seconds": 2.0,
+    "resume_seconds": 1.2,
+    "next_round_delay_s": 0.2
+  },
+  "audio_files": {
+    "count_1": "media/audio/count_1.wav",
+    "count_2": "media/audio/count_2.wav",
+    "count_3": "media/audio/count_3.wav",
+    "mudren": "media/audio/mudren.wav"
+  },
+  "face_video_files": {
+    "count_1": "media/faces/count_1.mp4",
+    "count_2": "media/faces/count_2.mp4",
+    "count_3": "media/faces/count_3.mp4",
+    "mudren": "media/faces/mudren.mp4",
+    "idle": "media/faces/idle.png"
+  },
+  "cue_dispatch": {
+    "audio_and_face_same_control_tick": true,
+    "face_service_type": "file",
+    "face_resolution": [800, 480],
+    "face_loop_count": {
+      "count_1": 1,
+      "count_2": 1,
+      "count_3": 1,
+      "mudren": 0
+    },
+    "countdown_face_replaced_by_next_cue": true,
+    "mudren_face_held_until_resume": true,
+    "clear_to_idle_on_resume": true
+  },
+  "onnx": {
+    "path": "media/policies/q1_freeze_controller.onnx",
+    "contract": "config/onnx_contract.json"
+  }
+}

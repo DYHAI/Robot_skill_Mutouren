@@ -1,0 +1,17 @@
+[Unit]
+Description=Q1 Mutouren ROS2 Face Audio Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=run
+WorkingDirectory=/home/user/q1_mutouren
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/default/q1-mutouren
+ExecStart=/bin/bash -lc 'source /home/user/q1_mutouren/q1_ros_env.sh && exec python3 /home/user/q1_mutouren/media/robot/face_audio_bridge.py --host 127.0.0.1 --port 58122 --audio-priority 6'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

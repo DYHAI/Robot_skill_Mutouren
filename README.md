@@ -113,7 +113,7 @@
 
 ### 组合 ONNX 接口
 
-文件：[q1_freeze_controller.onnx](src/assets/policies/q1_official_walk/q1_freeze_controller.onnx)
+文件：[q1_freeze_controller.onnx](dist/q1_freeze_controller.onnx)
 
 | 输入 | 形状 | 说明 |
 |---|---|---|
@@ -251,6 +251,79 @@ python scripts/export_q1_freeze_controller.py \
   --checkpoint src/assets/policies/q1_official_walk/q1_freeze_hold.pt
 ```
 
+### sim2real 域随机化
+
+`Q1FreezeHoldVecEnv` 支持两档 sim2real 配置，`--sim2real-level` 会按比例缩放
+观测噪声、编码器零偏、初始速度扰动、动作延迟（最高 2 帧 / 40 ms）和
+`0.2 rad/帧` 目标限速：
+
+- `--sim2real-profile hardware`：模拟部署侧最低脚速度/根高度估计误差、编码器
+  偏置、传感器噪声和执行约束
+- `--sim2real-profile stress`：保留原高强度噪声压力测试
+
+常用评估：
+
+```bash
+python scripts/evaluate_q1_freeze_hold.py \
+  --checkpoints models/q1_freeze_hold_hardware.pt \
+  --num-envs 64 --episodes 128 \
+  --sim2real --sim2real-level 1.0 --sim2real-profile hardware
+```
+
+从已有检查点继续课程训练：
+
+```bash
+python scripts/train_q1_freeze_hold.py \
+  --num-envs 1024 --max-iterations 160 --steps-per-env 32 \
+  --sim2real --sim2real-level 0.75 --sim2real-profile hardware \
+  --warmstart models/q1_freeze_hold_sim2real_level050.pt \
+  --warmstart-mode full
+```
+
+观测对齐检查：
+
+```bash
+python scripts/verify_real_observation_alignment.py \
+  --samples 256 --output-json docs/real_observation_alignment.json
+```
+
+部署 ONNX + 真机观测估计器的闭环仿真：
+
+```bash
+python scripts/verify_deployment_rollout.py \
+  --onnx dist/q1_freeze_controller.onnx \
+  --num-envs 16 --episodes 64 \
+  --sim2real --sim2real-level 1.0 --sim2real-profile hardware
+```
+
+当前最终候选 `models/q1_freeze_hold_hardware.pt`（`model_40`）：
+
+- clean 仿真 128 回合：100% 保持成功，0% 摔倒
+- 部署 ONNX + DWAQ clean 闭环：32 回合，100% 成功，0% 摔倒，姿态 RMSE
+  0.101 rad，最终速度 0.0043 m/s
+- 部署 ONNX + 最低脚基线 hardware 1.0 闭环：64 回合，92.19% 成功，
+  7.81% 摔倒，姿态 RMSE 0.111 rad
+- 部署 ONNX + DWAQ hardware 1.0 闭环：64 回合，90.63% 成功，7.81% 摔倒，
+  姿态 RMSE 0.108 rad
+
+该 7.81% 扰动摔倒率说明当前模型仍需吊装/保护测试，不能在无保护地面直接
+放行；DWAQ 在扰动轨迹上降低了速度估计误差，但与真值速度 oracle 的摔倒率
+相同，剩余风险主要来自 40 ms 动作延迟、初始扰动和策略鲁棒性。详见
+[docs/sim2real_validation.md](docs/sim2real_validation.md)。
+
+### 真机部署
+
+`dist/Robot_skill_Mutouren.rpk` 内包含完整的 50 Hz/500 Hz Runner、ROS 2
+脸部/音频桥接和 `install_robot_runtime.sh`。Runner 不依赖 PyTorch 或
+MuJoCo，恢复阶段使用组合 ONNX 内的官方行走分支。Runner 默认加载随包
+DWAQ 历史速度估计器（`--no-velocity-estimator` 可退回最低脚估计）；正常
+停止会以 2.5 秒 smoothstep 过渡到官方 `BIPED_STAND_DEFAULT` 站立姿态并
+保持，倾斜/传感器故障或进程退出才进入阻尼。
+
+完整安装、ROS 2 话题、安全保护和真机验收步骤见
+[dist/DEPLOY.md](dist/DEPLOY.md)，sim2real 验证记录见
+[docs/sim2real_validation.md](docs/sim2real_validation.md)。
+
 ---
 
 ## 目录结构
@@ -267,7 +340,12 @@ Robot_skill_Mutouren/
 ├── data/
 │   ├── official_walk_snapshots.npz    # 425 个真实行走冻结帧
 │   └── evaluation_metrics.json
+├── deploy/                             # Q1 Runner、ROS2 桥接、RPK 与安装脚本
+├── dist/                               # 最终 RPK / ONNX / 部署说明
+├── models/                             # 训练检查点与最终候选
+├── tests/                              # 运行时、协议、打包、安全测试
 ├── docs/images/                       # README 截图、GIF、训练曲线
+├── docs/sim2real_validation.md        # 真机观测对齐与部署闭环报告
 ├── media/videos/
 │   ├── two_rounds/                    # 两轮连续恢复主演示
 │   ├── freeze_five/                   # 五组随机停顿对比
@@ -297,9 +375,17 @@ Robot_skill_Mutouren/
 
 ## 已知限制
 
-- 当前为 MuJoCo / MuJoCo Warp 仿真结果，尚未在真机上做安全吊挂验证。
+- 仿真和本地接口验证已经完成，但尚未在真实 Q1 上做吊装、500 Hz 低层
+  运控、ROS 2 服务和脸部循环像素验收。
 - 游戏计分、三颗心生命值、认输/越线判定和机器人与儿童交互尚未集成到本技能包。
-- 实机部署前需要接入厂商低层运控的安全保护、急停、电流/力矩限制和 watchdog。
+- Runner 直接发布 `/aima/hal/joint/command`；按官方 SDK 要求需在开发者/
+  低层关节控制状态下关闭本体运控模块，并保留遥控器急停。
+- DWAQ/DreamWaQ 风格历史速度估计器已训练并默认接入 Runner/RPK，在扰动
+  轨迹上速度 RMSE 从 0.0297 降到 0.0193 m/s；但 hardware 1.0 闭环仍有
+  7.81% 摔倒率，与真值速度 oracle 相同，剩余风险主要是 40 ms 动作延迟、
+  初始扰动和策略鲁棒性，不能宣称已消除。
+- Q1 板载 CPU 的 50 Hz ONNX 推理余量、500 Hz Python 发布抖动和实际
+  `PlayEmotion`/`PlayAudioFile` 延迟必须在真机上实测。
 - 官方 `walk_run.onnx` 与 Q1 模型来自 QyroTech 公开仓库；上游部分仓库没有顶层许可证，
   对外分发或商用前请先确认授权。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

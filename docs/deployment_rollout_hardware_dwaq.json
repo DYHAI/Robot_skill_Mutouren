@@ -1,0 +1,53 @@
+{
+  "onnx": "/home/ding/main/Program/Robot_skill_Mutouren/dist/q1_freeze_controller.onnx",
+  "velocity_estimator_onnx": "/home/ding/main/Program/Robot_skill_Mutouren/dist/dwaq_velocity_estimator.onnx",
+  "episodes": 64,
+  "num_envs": 16,
+  "sim2real": true,
+  "sim2real_level": 1.0,
+  "sim2real_profile": "hardware",
+  "metrics": {
+    "episode_length": {
+      "mean": 145.40625,
+      "p95": 150.0,
+      "min": 69.0,
+      "max": 150.0
+    },
+    "fall_rate": {
+      "mean": 0.078125,
+      "p95": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    "timeout_rate": {
+      "mean": 0.921875,
+      "p95": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    "hold_success": {
+      "mean": 0.90625,
+      "p95": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    "final_pose_rmse_rad": {
+      "mean": 0.10837751801591367,
+      "p95": 0.14044324383139611,
+      "min": 0.06886868178844452,
+      "max": 0.23402857780456543
+    },
+    "final_speed_mps": {
+      "mean": 0.13945890331888222,
+      "p95": 1.3703001379966728,
+      "min": 0.002373031573370099,
+      "max": 1.8768525123596191
+    },
+    "mean_reward": {
+      "mean": 10.005452878773212,
+      "p95": 11.417694330215454,
+      "min": 4.728647708892822,
+      "max": 11.795425415039062
+    }
+  }
+}

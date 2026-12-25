@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -67,7 +68,42 @@ def parse_args() -> argparse.Namespace:
     help="Length of official-walk rollout when generating snapshots.",
   )
   parser.add_argument("--regenerate-snapshots", action="store_true")
+  parser.add_argument(
+    "--sim2real",
+    action="store_true",
+    help="Enable observation noise, encoder offsets, 40 ms action delay, and push disturbances.",
+  )
+  parser.add_argument("--sim2real-level", type=float, default=1.0)
+  parser.add_argument(
+    "--sim2real-profile",
+    choices=("hardware", "stress"),
+    default="hardware",
+    help=(
+      "hardware: noise calibrated from real observation-estimator error; "
+      "stress: original high-noise stress test."
+    ),
+  )
   parser.add_argument("--no-export-onnx", action="store_true")
+  parser.add_argument(
+    "--warmstart",
+    type=Path,
+    default=None,
+    help="Warm-start the actor and observation normalizer from a compatible checkpoint.",
+  )
+  parser.add_argument(
+    "--warmstart-mode",
+    choices=("actor", "full"),
+    default="actor",
+    help=(
+      "actor: load actor + normalizer only; "
+      "full: also load critic and optimizer for curriculum continuation."
+    ),
+  )
+  parser.add_argument(
+    "--final-model",
+    type=Path,
+    default=None,
+  )
   return parser.parse_args()
 
 
@@ -137,7 +173,10 @@ def main() -> None:
   )
   print(
     f"[INFO] envs={args.num_envs}, iterations={args.max_iterations}, "
-    f"steps/env/iter={args.steps_per_env}, log_dir={log_dir}",
+    f"steps/env/iter={args.steps_per_env}, "
+    f"sim2real={'on' if args.sim2real else 'off'} "
+    f"level={args.sim2real_level:.2f} "
+    f"profile={args.sim2real_profile}, log_dir={log_dir}",
     flush=True,
   )
 
@@ -157,6 +196,9 @@ def main() -> None:
       "policy_obs_dim": POLICY_OBS_DIM,
       "privileged_obs_dim": PRIVILEGED_OBS_DIM,
       "robot": "official Q1 v3 humanoid, 22 DOF",
+      "sim2real": bool(args.sim2real),
+      "sim2real_level": float(args.sim2real_level),
+      "sim2real_profile": args.sim2real_profile,
     },
   )
 
@@ -165,6 +207,10 @@ def main() -> None:
     raw_env,
     snapshots_t,
     reset_on_done=True,
+    sim2real=args.sim2real,
+    sim2real_seed=args.seed,
+    sim2real_level=args.sim2real_level,
+    sim2real_profile=args.sim2real_profile,
   )
   obs = env.get_observations()
   print(
@@ -180,6 +226,30 @@ def main() -> None:
     str(log_dir),
     args.device,
   )
+  if args.warmstart is not None:
+    warmstart = args.warmstart.expanduser().resolve()
+    if not warmstart.exists():
+      raise FileNotFoundError(f"Warm-start checkpoint not found: {warmstart}")
+    load_cfg = (
+      {"actor": True}
+      if args.warmstart_mode == "actor"
+      else {
+        "actor": True,
+        "critic": True,
+        "optimizer": True,
+        "iteration": False,
+      }
+    )
+    runner.load(
+      str(warmstart),
+      load_cfg=load_cfg,
+      strict=True,
+      map_location=args.device,
+    )
+    print(
+      f"[INFO] Warm-started ({args.warmstart_mode}) from {warmstart}",
+      flush=True,
+    )
   runner.learn(
     num_learning_iterations=args.max_iterations,
     init_at_random_ep_len=False,
@@ -187,6 +257,10 @@ def main() -> None:
 
   final_iter = runner.current_learning_iteration
   final_checkpoint = log_dir / f"model_{final_iter}.pt"
+  if args.final_model is not None:
+    final_model = args.final_model.expanduser().resolve()
+    final_model.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(final_checkpoint, final_model)
   if not args.no_export_onnx:
     runner.export_policy_to_onnx(str(log_dir), "policy.onnx")
   env.close()

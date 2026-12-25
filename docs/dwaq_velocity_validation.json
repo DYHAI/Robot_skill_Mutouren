@@ -1,0 +1,83 @@
+{
+  "estimator": "DWAQ/DreamWaQ-style CENet history velocity estimator",
+  "history_length": 10,
+  "feature_dim": 59,
+  "latent_dim": 16,
+  "feature_layout": {
+    "projected_gravity": [
+      0,
+      3
+    ],
+    "base_ang_vel": [
+      3,
+      6
+    ],
+    "joint_pos": [
+      6,
+      28
+    ],
+    "joint_vel_scaled": [
+      28,
+      50
+    ],
+    "foot_rel_b": [
+      50,
+      56
+    ],
+    "leg_lin_vel_b_prior": [
+      56,
+      59
+    ]
+  },
+  "train_windows": 34981,
+  "validation_all": {
+    "samples": 9345,
+    "dwaq_rmse": 0.017081670463085175,
+    "dwaq_axis_rmse": [
+      0.01989113911986351,
+      0.016009610146284103,
+      0.014946091920137405
+    ],
+    "dwaq_p95_norm": 0.041189972311258316,
+    "dwaq_max_norm": 0.6385036706924438,
+    "leg_baseline_rmse": 0.025457482784986496,
+    "leg_baseline_p95_norm": 0.04312360659241676,
+    "leg_baseline_max_norm": 1.040140151977539
+  },
+  "validation_freeze_perturbed": {
+    "samples": 6795,
+    "dwaq_rmse": 0.019316427409648895,
+    "dwaq_axis_rmse": [
+      0.022393403574824333,
+      0.018017686903476715,
+      0.017125170677900314
+    ],
+    "dwaq_p95_norm": 0.049418509006500244,
+    "dwaq_max_norm": 0.6385036706924438,
+    "leg_baseline_rmse": 0.029675202444195747,
+    "leg_baseline_p95_norm": 0.06337030231952667,
+    "leg_baseline_max_norm": 1.040140151977539
+  },
+  "validation_walk": {
+    "samples": 2550,
+    "dwaq_rmse": 0.008662240579724312,
+    "dwaq_axis_rmse": [
+      0.01066342368721962,
+      0.008615835569798946,
+      0.0060960641130805016
+    ],
+    "dwaq_p95_norm": 0.02494635060429573,
+    "dwaq_max_norm": 0.07241795212030411,
+    "leg_baseline_rmse": 0.00533370953053236,
+    "leg_baseline_p95_norm": 0.009768107905983925,
+    "leg_baseline_max_norm": 0.05808883532881737
+  },
+  "selected_epoch_checkpoint": true,
+  "onnx_max_abs_diff": [
+    3.5762786865234375e-07,
+    2.086162567138672e-07,
+    1.043081283569336e-07
+  ],
+  "checkpoint": "/home/ding/main/Program/Robot_skill_Mutouren/models/dwaq_velocity_estimator.pt",
+  "onnx": "/home/ding/main/Program/Robot_skill_Mutouren/dist/dwaq_velocity_estimator.onnx"
+}

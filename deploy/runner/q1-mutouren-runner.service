@@ -1,0 +1,19 @@
+[Unit]
+Description=Q1 Mutouren 50Hz ONNX 500Hz Motion Runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=run
+WorkingDirectory=/home/user/q1_mutouren
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/default/q1-mutouren
+ExecStart=/bin/bash -lc 'source /home/user/q1_mutouren/q1_ros_env.sh && exec python3 /home/user/q1_mutouren/media/runner/q1_freeze_runner.py --onnx /home/user/q1_mutouren/media/policies/q1_freeze_controller.onnx --http-host 127.0.0.1 --http-port 58120'
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGINT
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

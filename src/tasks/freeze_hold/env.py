@@ -38,6 +38,10 @@ from src.assets.robots.q1_v3.q1_v3_constants import (
 
 ACTION_SCALE = 0.5
 RESIDUAL_LIMIT = 3.0
+MAX_TARGET_STEP_RAD = 0.2
+ANKLE_SOLE_HEIGHT = 0.041
+MAX_EST_ROOT_SPEED = 0.8
+MAX_EST_FOOT_SPEED = 1.5
 CONTROL_HZ = 50.0
 CONTROL_DT = 1.0 / CONTROL_HZ
 MAX_EPISODE_STEPS = 150
@@ -47,6 +51,55 @@ Q1_ROOT_HEIGHT = 0.42
 POLICY_OBS_DIM = 135
 # policy + world-frame velocity and displacement from the freeze location
 PRIVILEGED_OBS_DIM = 140
+
+# Standard deviation of additive observation noise in the 135-D policy
+# observation. "stress" preserves the original very conservative training
+# setup; "hardware" is calibrated from the deployment estimator's measured
+# alignment error against Q1 walking snapshots, with a safety margin:
+#   root linear velocity RMSE ~0.005 m/s -> sigma 0.020 m/s
+#   foot linear velocity RMSE ~0.005 m/s -> sigma 0.030 m/s
+#   root height RMSE ~0.00014 m       -> sigma 0.005 m
+SIM2REAL_NOISE_STDS = {
+  "hardware": (
+    *([0.010] * 3),
+    *([0.020] * 3),
+    *([0.030] * 3),
+    0.005,
+    0.0,
+    *([0.006] * 22),
+    *([0.050] * 22),
+    *([0.003] * 22),
+    *([0.006] * 22),
+    *([0.010] * 22),
+    0.0,
+    0.0005,
+    *([0.006] * 6),
+    *([0.030] * 6),
+  ),
+  "stress": (
+    *([0.020] * 3),
+    *([0.080] * 3),
+    *([0.080] * 3),
+    0.015,
+    0.0,
+    *([0.022] * 22),
+    *([0.300] * 22),
+    *([0.010] * 22),
+    *([0.018] * 22),
+    *([0.020] * 22),
+    0.0,
+    0.0005,
+    *([0.012] * 6),
+    *([0.080] * 6),
+  ),
+}
+for _name, _values in SIM2REAL_NOISE_STDS.items():
+  if len(_values) != POLICY_OBS_DIM:
+    raise RuntimeError(
+      f"sim2real profile {_name!r} has {len(_values)} values, "
+      f"expected {POLICY_OBS_DIM}"
+    )
+del _name, _values
 
 
 def get_walk_gain_robot_cfg():
@@ -224,6 +277,12 @@ class Q1FreezeHoldVecEnv(VecEnv):
     snapshots: dict[str, torch.Tensor],
     *,
     reset_on_done: bool = True,
+    sim2real: bool = False,
+    sim2real_seed: int = 20261225,
+    action_delay_frames: int = 2,
+    sim2real_level: float = 1.0,
+    sim2real_profile: str = "hardware",
+    target_step_limit_rad: float = MAX_TARGET_STEP_RAD,
   ) -> None:
     self.env = raw_env
     self.num_envs = raw_env.num_envs
@@ -232,6 +291,36 @@ class Q1FreezeHoldVecEnv(VecEnv):
     self.max_episode_length = MAX_EPISODE_STEPS
     self.robot = raw_env.scene["robot"]
     self.reset_on_done = reset_on_done
+    self.sim2real = bool(sim2real)
+    self.sim2real_level = min(max(float(sim2real_level), 0.0), 1.0)
+    if sim2real_profile not in SIM2REAL_NOISE_STDS:
+      raise ValueError(
+        f"Unknown sim2real_profile {sim2real_profile!r}; "
+        f"expected one of {sorted(SIM2REAL_NOISE_STDS)}"
+      )
+    self.sim2real_profile = sim2real_profile
+    self.target_step_limit_rad = (
+      None
+      if target_step_limit_rad is None
+      else float(target_step_limit_rad)
+    )
+    if (
+      self.target_step_limit_rad is not None
+      and self.target_step_limit_rad <= 0.0
+    ):
+      raise ValueError("target_step_limit_rad must be positive or None")
+    self.sim2real_noise_std = torch.tensor(
+      SIM2REAL_NOISE_STDS[sim2real_profile],
+      dtype=torch.float32,
+      device=self.device,
+    )
+    self.action_delay_frames = max(
+      0,
+      int(round(action_delay_frames * self.sim2real_level)),
+    )
+    generator = torch.Generator(device="cpu")
+    generator.manual_seed(int(sim2real_seed))
+    self.sim2real_generator = generator
 
     self.snapshot_qpos = snapshots["qpos"].to(
       device=self.device,
@@ -254,6 +343,11 @@ class Q1FreezeHoldVecEnv(VecEnv):
       device=self.device,
     )
     self.hold_root_height = torch.zeros(
+      self.num_envs,
+      dtype=torch.float32,
+      device=self.device,
+    )
+    self.hold_root_height_obs = torch.zeros(
       self.num_envs,
       dtype=torch.float32,
       device=self.device,
@@ -281,6 +375,25 @@ class Q1FreezeHoldVecEnv(VecEnv):
       device=self.device,
     )
     self.prev_residual = torch.zeros_like(self.last_residual)
+    self.joint_zero_offset = torch.zeros(
+      self.num_envs,
+      22,
+      dtype=torch.float32,
+      device=self.device,
+    )
+    self.raw_action_delay_buffer = torch.zeros(
+      self.num_envs,
+      self.action_delay_frames + 1,
+      22,
+      dtype=torch.float32,
+      device=self.device,
+    )
+    self.previous_target = torch.zeros(
+      self.num_envs,
+      22,
+      dtype=torch.float32,
+      device=self.device,
+    )
     self.episode_steps = torch.zeros(
       self.num_envs,
       dtype=torch.long,
@@ -353,6 +466,23 @@ class Q1FreezeHoldVecEnv(VecEnv):
     root_quat = snap_qpos[:, 3:7]
     root_lin_vel = snap_qvel[:, 0:3]
     root_ang_vel_w = quat_apply(root_quat, snap_qvel[:, 3:6])
+    if self.sim2real:
+      root_lin_vel = root_lin_vel + torch.empty(
+        n,
+        3,
+        device=self.device,
+      ).uniform_(
+        -0.12 * self.sim2real_level,
+        0.12 * self.sim2real_level,
+      )
+      root_ang_vel_w = root_ang_vel_w + torch.empty(
+        n,
+        3,
+        device=self.device,
+      ).uniform_(
+        -0.22 * self.sim2real_level,
+        0.22 * self.sim2real_level,
+      )
     root_state = torch.cat(
       [root_pos, root_quat, root_lin_vel, root_ang_vel_w],
       dim=-1,
@@ -367,15 +497,42 @@ class Q1FreezeHoldVecEnv(VecEnv):
     )
 
     self.hold_joint_pos[ids] = joint_pos
+    self.previous_target[ids] = joint_pos
     self.hold_root_height[ids] = root_pos[:, 2]
     self.hold_xy[ids] = root_pos[:, :2]
     self.freeze_cmd[ids] = 1.0
     self.freeze_age[ids] = 0.0
     self.last_residual[ids] = 0.0
     self.prev_residual[ids] = 0.0
+    if self.sim2real:
+      self.joint_zero_offset[ids] = torch.empty(
+        n,
+        22,
+        device=self.device,
+      ).uniform_(
+        -0.02 * self.sim2real_level,
+        0.02 * self.sim2real_level,
+      )
+    else:
+      self.joint_zero_offset[ids] = 0.0
+    hold_raw_action = (
+      self.hold_joint_pos[ids] - self.home_default_joint_pos[ids]
+    ) / ACTION_SCALE
+    self.raw_action_delay_buffer[ids] = hold_raw_action[:, None, :]
     self.episode_steps[ids] = 0
     self.episode_reward_sum[ids] = 0.0
     self.unwrapped.sim.forward()
+    if self.sim2real and self.sim2real_profile == "hardware":
+      root_z = self.robot.data.root_link_pos_w[:, 2]
+      foot_z = self.robot.data.body_link_pos_w[:, self.foot_ids, 2]
+      estimated_height = torch.clamp(
+        ANKLE_SOLE_HEIGHT - (foot_z - root_z[:, None]).min(dim=1).values,
+        0.20,
+        0.80,
+      )
+      self.hold_root_height_obs[ids] = estimated_height[ids]
+    else:
+      self.hold_root_height_obs[ids] = self.hold_root_height[ids]
 
   def _foot_state(self) -> tuple[torch.Tensor, torch.Tensor]:
     pos_w = self.robot.data.root_link_pos_w
@@ -432,6 +589,91 @@ class Q1FreezeHoldVecEnv(VecEnv):
       dim=-1,
     )
     assert policy_obs.shape[-1] == POLICY_OBS_DIM
+    if self.sim2real:
+      observation_noise = (
+        torch.randn_like(policy_obs)
+        * self.sim2real_noise_std
+        * self.sim2real_level
+      )
+      policy_obs = policy_obs + observation_noise
+      policy_obs[:, 9:10] = (
+        policy_obs[:, 9:10].clamp(0.20, 0.80)
+      )
+      # Encoder bias affects measured current and latched joint positions.
+      # It cancels in the measured joint error and physical PD target.
+      policy_obs[:, 11:33] = (
+        policy_obs[:, 11:33]
+        + self.joint_zero_offset
+      )
+      policy_obs[:, 55:77] = (
+        policy_obs[:, 55:77]
+        + self.joint_zero_offset
+      )
+      policy_obs[:, 121] = self.freeze_cmd
+      policy_obs[:, 122] = freeze_age_scaled[:, 0]
+      if self.sim2real_profile == "hardware":
+        # Model the deployment estimator exactly: the lowest foot is assumed
+        # stationary. If that foot is actually swinging/slipping, the
+        # estimator root velocity is offset by -foot_velocity_world.
+        foot_pos_w = self.robot.data.body_link_pos_w[:, self.foot_ids, :]
+        foot_vel_w = self.robot.data.body_link_lin_vel_w[
+          :, self.foot_ids, :
+        ]
+        lowest_foot = torch.argmin(foot_pos_w[:, :, 2], dim=1)
+        env_ids = torch.arange(self.num_envs, device=self.device)
+        lowest_foot_vel_w = foot_vel_w[env_ids, lowest_foot]
+        estimated_root_vel_w = vel_w[:, :3] - lowest_foot_vel_w
+        root_speed = torch.linalg.vector_norm(
+          estimated_root_vel_w,
+          dim=-1,
+          keepdim=True,
+        ).clamp_min(1e-8)
+        estimated_root_vel_w = estimated_root_vel_w * torch.clamp(
+          MAX_EST_ROOT_SPEED / root_speed,
+          max=1.0,
+        )
+        estimated_lin_vel_b = quat_apply_inverse(
+          quat_w,
+          estimated_root_vel_w,
+        )
+        estimated_foot_vel_w = foot_vel_w + (
+          estimated_root_vel_w - vel_w[:, :3]
+        )[:, None, :]
+        quat_flat = (
+          quat_w[:, None, :].expand(-1, 2, -1).reshape(-1, 4)
+        )
+        estimated_foot_vel_b = quat_apply_inverse(
+          quat_flat,
+          estimated_foot_vel_w.reshape(-1, 3),
+        ).reshape(self.num_envs, 2, 3)
+        foot_speed = torch.linalg.vector_norm(
+          estimated_foot_vel_b,
+          dim=-1,
+          keepdim=True,
+        ).clamp_min(1e-8)
+        estimated_foot_vel_b = (
+          estimated_foot_vel_b
+          * torch.clamp(MAX_EST_FOOT_SPEED / foot_speed, max=1.0)
+        )
+        estimated_foot_vel_b = estimated_foot_vel_b.reshape(
+          self.num_envs, 6
+        )
+        foot_rel_z = foot_pos_w[:, :, 2] - pos_w[:, 2:3]
+        estimated_root_height = torch.clamp(
+          ANKLE_SOLE_HEIGHT - foot_rel_z.min(dim=1).values,
+          0.20,
+          0.80,
+        ).unsqueeze(-1)
+        policy_obs[:, 3:6] = (
+          estimated_lin_vel_b + observation_noise[:, 3:6]
+        )
+        policy_obs[:, 9:10] = (
+          estimated_root_height + observation_noise[:, 9:10]
+        ).clamp(0.20, 0.80)
+        policy_obs[:, 10:11] = self.hold_root_height_obs.unsqueeze(-1)
+        policy_obs[:, 129:135] = (
+          estimated_foot_vel_b + observation_noise[:, 129:135]
+        )
 
     xy_drift = (pos_w[:, :2] - self.hold_xy) / 0.5
     privileged_obs = torch.cat(
@@ -478,6 +720,26 @@ class Q1FreezeHoldVecEnv(VecEnv):
       (self.hold_joint_pos - self.home_default_joint_pos) / ACTION_SCALE
       + residual
     )
+    if self.target_step_limit_rad is not None:
+      requested_target = (
+        self.home_default_joint_pos + ACTION_SCALE * raw_action
+      )
+      limited_target = self.previous_target + torch.clamp(
+        requested_target - self.previous_target,
+        -self.target_step_limit_rad,
+        self.target_step_limit_rad,
+      )
+      self.previous_target.copy_(limited_target)
+      raw_action = (
+        limited_target - self.home_default_joint_pos
+      ) / ACTION_SCALE
+    if self.sim2real and self.action_delay_frames > 0:
+      delayed_raw_action = self.raw_action_delay_buffer[:, 0].clone()
+      self.raw_action_delay_buffer[:, :-1] = (
+        self.raw_action_delay_buffer[:, 1:].clone()
+      )
+      self.raw_action_delay_buffer[:, -1] = raw_action
+      raw_action = delayed_raw_action
     self.unwrapped.step(raw_action)
     self.episode_steps += 1
     self.freeze_age += 1.0
